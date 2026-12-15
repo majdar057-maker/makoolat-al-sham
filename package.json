@@ -1,0 +1,1 @@
+{"name":"makoolat-alsham-web-preview","private":true,"type":"module","scripts":{"check":"node --check dist/app.js && node --test test.mjs"}}

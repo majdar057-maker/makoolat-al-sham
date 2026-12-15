@@ -1,0 +1,82 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const pg = new PGlite();
+const sql=async(s,params=[])=> (await pg.query(s,params)).rows;
+const u=i=>'00000000-0000-0000-0000-'+String(i).padStart(12,'0');
+await pg.exec(`
+create role anon;
+create role authenticated;
+create schema auth;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;
+grant usage on schema auth to authenticated,anon;
+create publication supabase_realtime;
+`);
+await pg.exec(await readFile(new URL('./migrations/20261215172520_sham_restaurant_isolated.sql',import.meta.url),'utf8'));
+await pg.exec(`
+ insert into auth.users select ('00000000-0000-0000-0000-'|| lpad(i::text,12,'0'))::uuid from generate_series(1,7) i;
+ insert into public.sham_branches(id,name,active,delivery_fee) values ('a','A',true,4),('b','B',true,5);
+ insert into public.sham_products(id,name,category) values('dish','Dish','C');
+ insert into public.sham_branch_menu values('a','dish',20,8),('b','dish',90,8);
+ insert into public.sham_staff values
+ ('${u(3)}','a','sales','A seller',false),('${u(4)}','b','sales','B seller',false),
+ ('${u(5)}','a','delivery','Driver one',true),('${u(6)}','a','delivery','Driver two',true),
+ ('${u(7)}',null,'admin','Administrator',false);
+`);
+const as=async(i)=>{await pg.exec('reset role; set role '+(i?'authenticated':'anon')); await sql("select set_config('request.jwt.claim.sub',$1,false)",[i?u(i):'']);};
+const order=async(k,typ='delivery', qty=2, branch='a')=>(await sql('select * from public.sham_place($1,$2,$3,$4,$5,$6)',[branch,JSON.stringify([{id:'dish',qty,note:'ملاحظة',price:1}]),typ,'Test address','الآن',u(k)]))[0];
+const move=async(id,status)=>(await sql('select * from public.sham_advance($1,$2)',[id,status]))[0];
+await as(0);
+assert.equal((await sql('select id from public.sham_branches')).length,2);
+await assert.rejects(sql('select id from public.sham_orders'),/permission denied/);
+await assert.rejects(order(11),/permission denied/);
+await as(1);
+const a=await order(11);
+assert.equal(Number(a.price),44); assert.equal(Number(a.lines[0].price),20);
+assert.equal((await order(11)).id,a.id);
+await assert.rejects(order(12,'delivery',12),/insufficient stock/);
+assert.equal(Number((await sql("select stock from public.sham_branch_menu where branch='a'"))[0].stock),6);
+await assert.rejects(sql("update public.sham_orders set status='done'"), /permission denied/);
+await assert.rejects(sql("select public.sham_menu_set('a','dish',3,99)"), /admin required/);
+await assert.rejects(move(a.id,'done'), /not available/);
+await assert.rejects(sql('select public.sham_review($1,5,5,5,$2)',[a.id,'early']), /not available/);
+await as(2);
+assert.equal((await sql('select id from public.sham_orders')).length,0);
+const b=await order(12);
+const c=await order(13,'pickup',1,'b');
+assert.equal(Number(c.price),90);
+await as(4);
+assert.deepEqual((await sql('select id from public.sham_orders')).map(x=>x.id),[c.id]);
+await assert.rejects(move(a.id,'accepted'), /not available/);
+await as(3);
+await assert.rejects(sql('select public.sham_change($1,$2,$3)',[a.id,'[{"id":"dish","qty":3}]',' ']),/reason required/);
+const changed=(await sql('select * from public.sham_change($1,$2,$3)',[a.id,'[{"id":"dish","qty":3}]','customer request']))[0];
+assert.equal(Number(changed.price),64);
+await assert.rejects(move(a.id,'done'), /transition not permitted/);
+assert.equal((await move(a.id,'accepted')).status,'accepted');
+assert.equal((await move(a.id,'ready')).driver,u(5));
+assert.equal((await move(b.id,'accepted')).status,'accepted');
+assert.equal((await move(b.id,'ready')).driver,u(6));
+await assert.rejects(sql('select public.sham_cancel($1,$2)',[a.id,'too late']), /no longer editable/);
+await as(5);
+assert.deepEqual((await sql('select id from public.sham_orders')).map(x=>x.id),[a.id]);
+await assert.rejects(move(b.id,'done'), /transition not permitted/);
+assert.equal((await move(a.id,'done')).status,'done');
+await as(1);
+await sql('select public.sham_review($1,5,4,3,$2)',[a.id,'Good']);
+await assert.rejects(sql('select public.sham_review($1,4,4,4,$2)',[a.id,'duplicate']), /duplicate key/);
+await as(3);
+assert.equal((await sql('select * from public.sham_reviews')).length,1);
+assert.ok((await sql('select * from public.sham_order_events')).length>=7);
+await as(4);
+assert.equal((await sql('select * from public.sham_reviews')).length,0);
+await sql('select public.sham_cancel($1,$2)',[c.id,'Duplicate test']);
+assert.equal(Number((await sql("select stock from public.sham_branch_menu where branch='b'"))[0].stock),8);
+await as(7);
+assert.equal((await sql('select id from public.sham_orders')).length,3);
+assert.ok((await sql("select public.sham_menu_set('a','dish',21,10)")).length);
+console.log('Sham cloud: all local database acceptance assertions passed.');
+await pg.close();
