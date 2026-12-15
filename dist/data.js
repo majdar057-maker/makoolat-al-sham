@@ -695,7 +695,7 @@ export const PRODUCTS=[
 ];
 export const CATEGORIES=["الأكثر طلباً", "الشاورما", "الفروج", "السندويش", "الوجبات", "السلطات", "مقبلات", "البطاطا", "شاورما لحمة", "مشروبات", "إضافات"];
 export const CONFIG={first:10,referral:10,free:85000,perKm:4000,loyalty:3,promo:''};
-export function seed(branches=BRANCHES){let stock={},prices={};for(const [i,b] of branches.entries()){stock[b.id]={};prices[b.id]={};for(const p of PRODUCTS){stock[b.id][p.group]=b.active?(p.id==='crispy'&&i%3===1?0:8):0; prices[b.id][p.id]=p.price+(i%3)*1000;}}return {stock,prices,products:PRODUCTS,config:CONFIG,orders:[],credits:{},customers:{}}}
+export function seed(branches=BRANCHES){let stock={},prices={};for(const [i,b] of branches.entries()){stock[b.id]={};prices[b.id]={};for(const p of PRODUCTS){stock[b.id][p.group]=b.active?(p.id==='crispy'&&i%3===1?0:40):0; prices[b.id][p.id]=p.price+(i%3)*1000;}}return {stock,prices,products:PRODUCTS,config:CONFIG,orders:[],credits:{},customers:{}}}
 const rad=x=>x*Math.PI/180;
 export function distance(a,b){ const z=Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lon-a.lon)/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,z)))}
 export function nearest(branches,loc){return !loc?null:branches.filter(b=>b.active&&Number.isFinite(b.lat)&&Number.isFinite(b.lon)).map(b=>({b,km:distance(loc,b)})).sort((x,y)=>x.km-y.km)[0]??null;}

@@ -77,7 +77,6 @@ const asset=(base,file)=>base+'media/'+encodeURIComponent(file);
 const safeAsset=(base,file)=>/^[\w.-]+\.(?:webp|png|jpe?g|avif)$/i.test(file??'')?asset(base,file):'';
 const placeholder=(k='bag')=>`<span class="sc-placeholder">${ic(k)}</span>`;
 const photo=(base,f,label)=>safeAsset(base,f)?`<img src="${e(safeAsset(base,f))}" alt="${e(label)}" loading="lazy" decoding="async">`:placeholder();
-const reviewValue=id=>Number(document.getElementById(id)?.value)||0;
 
 export function makeCustomer({render,setView}={}){
  let state={},lastBranch, active='', query='', nonSpicy=false, filters=false, accountSection='', branchOnly=false, viewed;
@@ -108,12 +107,37 @@ export function makeCustomer({render,setView}={}){
  function categoryRow(){
   return `<div class="sc-cat-list" role="group" aria-label="تصنيفات المنيو">${['الكل',...categories].map((c,i)=>`<button type="button" data-sham="category" data-id="${e(i?c:'')}" aria-pressed="${(active||'الكل')===c}">${i===1?ic('fire'):''}${e(c)}</button>`).join('')}</div>`;
  }
+ const lineDrafts=new Map(), reviewDrafts=new Map();
+ const draftKey=id=>String(state.branch||'')+':'+String(id);
+ const lineDraft=id=>lineDrafts.get(draftKey(id))||{qty:'1',note:'',open:false};
+ function saveLineDraft(id,patch){const d={...lineDraft(id),...patch};lineDrafts.set(draftKey(id),d);return d;}
+ function clearInline(id){lineDrafts.delete(draftKey(id));}
+ function inlineLine(el){
+  const card=el?.closest('.sc-item');if(!card)return null;
+  const input=card.querySelector('[data-sham-input="qty"]'),raw=String(input?.value??'').trim();
+  const qty=Number(raw),warn=card.querySelector('.sc-item-warning');
+  if(!/^\d+$/.test(raw)||!Number.isSafeInteger(qty)||qty<1||qty>999){
+   if(warn)warn.textContent='اكتب كمية صحيحة من 1 إلى 999.';
+   input?.focus();return null;
+  }
+  if(warn)warn.textContent='';
+  return {qty,note:String(card.querySelector('[data-sham-input="note"]')?.value||'').trim().slice(0,100)};
+ }
  function item(p){
-  const fav=get().fav.includes(p.id), price=prices(p), sell=state.branch&&stock(p)&&price!=null;
-  return `<article class="sc-item"><div class="sc-item-photo">${photo(state.base,p.image,p.name)}<button type="button" class="sc-like" aria-label="${fav?'إزالة من المفضلة':'إضافة إلى المفضلة'}" aria-pressed="${fav}" data-sham="fav" data-id="${e(p.id)}">${ic('heart')}</button></div><div class="sc-item-info">${p.badge?`<span class="sc-item-badge">${e(p.badge==='شائع'?'الأكثر طلباً':p.badge)}</span>`:''}<h3>${e(p.name)}</h3><p>${e(p.description||p.category)}</p><div class="sc-item-foot"><b>${state.branch?(price==null?'السعر غير متاح':money(price)):'حسب الفرع'}</b><button type="button" class="sc-plus" aria-label="${e((sell?'اختيار ':'اختر فرعاً لـ ')+p.name)}" ${sell?`data-act="detail" data-id="${e(p.id)}"`:state.branch?'disabled':'data-act="nav" data-id="branches"'}>${ic(sell||!state.branch?'plus':'bag')}</button></div></div></article>`;
+  const fav=get().fav.includes(p.id),price=prices(p),sell=!!state.branch&&stock(p)&&price!=null;
+  const id=e(p.id),name=e(p.name),d=lineDraft(p.id);
+  return `<article class="sc-item" data-sham-line="${id}">
+   <div class="sc-item-photo">${photo(state.base,p.image,p.name)}<button type="button" class="sc-like" aria-label="${fav?'إزالة من المفضلة':'إضافة إلى المفضلة'}" aria-pressed="${fav}" data-sham="fav" data-id="${id}">${ic('heart')}</button></div>
+   <div class="sc-item-info">${p.badge?`<span class="sc-item-badge">${e(p.badge==='شائع'?'الأكثر طلباً':p.badge)}</span>`:''}<h3>${name}</h3><p>${e(p.description||p.category)}</p><div class="sc-item-foot"><b>${state.branch?(price==null?'السعر غير متاح':money(price)):'حسب الفرع'}</b>${state.branch?`<span class="sc-availability ${sell?'is-available':'is-unavailable'}">${sell?'متاح':'غير متاح'}</span>`:`<button type="button" class="sc-plus" aria-label="اختر فرعاً لـ ${name}" data-act="nav" data-id="branches">${ic('bag')}</button>`}</div></div>
+   ${sell?`<div class="sc-line-controls">
+    <div class="sc-line-first"><div class="sc-stepper" aria-label="كمية ${name}"><button type="button" data-sham="qty-minus" aria-label="إنقاص كمية ${name}">−</button><input type="number" min="1" max="999" step="1" inputmode="numeric" dir="ltr" data-sham-input="qty" value="${e(d.qty)}" aria-label="كمية ${name}"><button type="button" data-sham="qty-plus" aria-label="زيادة كمية ${name}">+</button></div>
+    <button type="button" class="sc-add" data-act="add-inline" data-id="${id}" aria-label="أضف ${name} إلى السلة">${ic('plus')} إضافة</button></div>
+    <details class="sc-line-note" ${d.open?'open':''}><summary>ملاحظة <small>اختياري</small></summary><textarea rows="2" maxlength="100" data-sham-input="note" aria-label="ملاحظة للصنف ${name}" placeholder="بدون مخلّل مثلاً">${e(d.note)}</textarea></details>
+    <p class="sc-item-warning" role="alert"></p>
+   </div>`:''}</article>`;
  }
  function productRows(){
-  const viewList=productList().filter(p=>(!state.branch||stock(p))&&inCat(p,active));
+  const viewList=productList().filter(p=>inCat(p,active));
   const results=rankProducts(viewList,query,nonSpicy);
   return `${query.trim()?`<p class="sc-result-note" role="status">${results.length?`عرض ${results.length} نتيجة مطابقة أو قريبة`:'ما لقينا نتيجة بهالقسم'}</p>`:''}<div class="sc-items">${results.map(item).join('')||'<p class="sc-empty">ما في أصناف مطابقة حالياً. جرّب تصنيف تاني أو امسح البحث.</p>'}</div>`;
  }
@@ -128,19 +152,21 @@ export function makeCustomer({render,setView}={}){
     ${canceled?'':`<ol class="sc-track-line" style="--step-count:${shown.length};--advance:${current<0?0:current/(shown.length-1)}">${shown.map(([k,label,_,icon],i)=>`<li class="${i<=current?'passed':''}" ${k===o.status?'aria-current="step"':''} title="${e(label)}">${ic(icon)}<span class="sr-only">${e(label)}</span></li>`).join('')}</ol>`}</div>`;
  }
  function reviewMarkup(o){
-  const score=id=>`<select id="${e(id)}" class="ctrl"><option value="">اختر</option>${[5,4,3,2,1].map(n=>`<option value="${n}">${n} / 5</option>`).join('')}</select>`;
-  if(o.rating)return `<div class="sc-review-done"><b>وصل تقييمك، شكراً!</b><p>الأكل ${e(o.rating.food)}/5 · السرعة ${e(o.rating.speed)}/5${o.rating.heat?` · حرارة الأكل ${e(o.rating.heat)}/5`:''}</p>${o.rating.comment?`<p>${e(o.rating.comment)}</p>`:''}</div>`;
+  if(o.rating)return `<div class="sc-review-done"><b>وصل تقييمك، شكراً!</b><p>الأكل ${e(o.rating.food)}/5 · السرعة ${e(o.rating.speed)}/5</p></div>`;
   if(o.status!=='done')return '';
-  return `<div class="sc-review"><h3>كيف كان طلبك؟</h3><div class="sc-review-grid"><label>الأكل ${score('food-rating-'+o.id)}</label><label>سرعة ${o.type==='delivery'?'التوصيل':'التجهيز'} ${score('speed-rating-'+o.id)}</label><label>حرارة الأكل ${score('heat-rating-'+o.id)}</label></div><label class="field">رأيك (اختياري)<textarea class="ctrl" id="review-comment-${e(o.id)}" maxlength="400" rows="2" placeholder="شي حابب تخبرنا ياه؟"></textarea></label><p class="sc-review-error" id="review-error-${e(o.id)}" role="alert"></p><button type="button" data-act="review" data-id="${e(o.id)}">أرسل التقييم</button></div>`;
+  const row=(field,label)=>{
+   const n=reviewDrafts.get(String(o.id))?.[field]||0;
+   return `<fieldset class="sc-stars"><legend>${label}</legend><div class="sc-star-buttons">${[1,2,3,4,5].map(v=>`<label class="${v<=n?'lit':''}"><input type="radio" name="sham-${field}-${e(o.id)}" value="${v}" data-sham-rating="${field}" ${v===n?'checked':''}><span aria-hidden="true">★</span><span class="sr-only">${v} من 5</span></label>`).join('')}</div></fieldset>`;
+  };
+  return `<div class="sc-review" data-sham-review="${e(o.id)}"><h3>كيف كان طلبك؟</h3><div class="sc-review-grid">${row('food','تقييم الأكل')}${row('speed',o.type==='delivery'?'سرعة التوصيل':'سرعة التجهيز')}</div><p class="sc-review-error" id="review-error-${e(o.id)}" role="alert"></p><button type="button" data-act="review" data-id="${e(o.id)}">أرسل التقييم</button></div>`;
  }
  function orders(){
-  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">من الفرع للباب</p><h1>طلباتي</h1></div></div><div class="sc-orders">${myOrders().map(o=>`<article class="sc-order" id="tracking-${e(o.id)}">${statusCard(o)}<div class="sc-order-detail"><div class="sc-heading"><h3>${e((state.branches||[]).find(b=>b.id===o.branch)?.name||'الفرع')}</h3>${o.at&&state.clockText&&Number.isFinite(new Date(o.at).getTime())?`<small>${e(state.clockText(o.at))}</small>`:''}</div>${(o.lines||[]).map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(l.qty)}${l.note?' · '+e(l.note):''}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cash">نقداً عند الاستلام <strong>${money(o.price)}</strong></p>${o.destination?`<p class="dim">${e(o.destination)}</p>`:''}${reviewMarkup(o)}</div></article>`).join('')||'<p class="sc-empty">لسّه ما عندك طلبات.</p>'}</div></section>`;
+  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">من الفرع للباب</p><h1>طلباتي</h1></div></div><div class="sc-orders">${myOrders().map(o=>`<article class="sc-order" id="tracking-${e(o.id)}">${statusCard(o)}<div class="sc-order-detail"><div class="sc-heading"><h3>${e((state.branches||[]).find(b=>b.id===o.branch)?.name||'الفرع')}</h3>${o.at&&state.clockText&&Number.isFinite(new Date(o.at).getTime())?`<small>${e(state.clockText(o.at))}</small>`:''}</div>${(o.lines||[]).map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(l.qty)}${l.note?' · '+e(l.note):''}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cash">نقداً عند الاستلام <strong>${money(o.price)}</strong></p>${o.destination?`<p class="dim">${e(o.destination)}</p>`:''}<button class="sec" type="button" data-act="receipt" data-id="${e(o.id)}">الفاتورة والطباعة</button>${reviewMarkup(o)}</div></article>`).join('')||'<p class="sc-empty">لسّه ما عندك طلبات.</p>'}</div></section>`;
  }
  function review(id){
-  const tail=id?'-'+id:'';
-  const values={food:reviewValue('food-rating'+tail),speed:reviewValue('speed-rating'+tail),heat:reviewValue('heat-rating'+tail),comment:(document.getElementById('review-comment'+tail)?.value||'').trim().slice(0,400)};
-  if([values.food,values.speed,values.heat].some(n=>!Number.isInteger(n)||n<1||n>5)){const el=document.getElementById('review-error'+tail);if(el)el.textContent='اختار تقييم لكل خانة قبل الإرسال.';return null;}
-  return values;
+  const values=reviewDrafts.get(String(id));
+  if(!values||[values.food,values.speed].some(n=>!Number.isInteger(n)||n<1||n>5)){const el=document.getElementById('review-error-'+id);if(el)el.textContent='اختار تقييم الأكل وتقييم السرعة قبل الإرسال.';return null;}
+  return {food:values.food,speed:values.speed};
  }
  function account(){
   const profile=get();
@@ -172,12 +198,18 @@ export function makeCustomer({render,setView}={}){
   return `<div class="sc" data-sham-view="${e(s.view)}" data-sham-searching="${!!query.trim()}">${s.view==='branches'?header()+branchesMarkup(true):s.view==='orders'?orders():s.view==='account'?account():s.view==='cart'?cartPage():home()}</div>`;
  }
  function repaintProducts(){const d=document.getElementById('sc-products');if(d)d.innerHTML=productRows();}
- document.addEventListener('input',event=>{const el=event.target;if(el.dataset?.shamInput==='query'&&el.closest('.sc')){query=el.value;el.closest('.sc').dataset.shamSearching=String(!!query.trim());repaintProducts();}},false);
- document.addEventListener('change',event=>{const el=event.target;if(el.dataset?.shamInput==='nonspicy'&&el.closest('.sc')){nonSpicy=el.checked;repaintProducts();}},false);
+ document.addEventListener('input',event=>{const el=event.target;const line=el.closest?.('[data-sham-line]');if(line&&['qty','note'].includes(el.dataset?.shamInput)){saveLineDraft(line.dataset.shamLine,{[el.dataset.shamInput]:el.value});}
+ if(el.dataset?.shamInput==='query'&&el.closest('.sc')){query=el.value;el.closest('.sc').dataset.shamSearching=String(!!query.trim());repaintProducts();}},false);
+ document.addEventListener('change',event=>{const el=event.target;if(el.matches?.('input[data-sham-rating]')){const review=el.closest('[data-sham-review]');if(review&&['food','speed'].includes(el.dataset.shamRating)){
+   const v=Number(el.value), k=review.dataset.shamReview;reviewDrafts.set(k,{...reviewDrafts.get(k),[el.dataset.shamRating]:v});el.closest('.sc-star-buttons').querySelectorAll('label').forEach((label,i)=>label.classList.toggle('lit',i<v));
+  }}
+  if(el.dataset?.shamInput==='nonspicy' &&el.closest('.sc')){nonSpicy=el.checked;repaintProducts();}},false);
+ document.addEventListener('toggle',event=>{const el=event.target;if(!el.matches?.('.sc-line-note'))return;const line=el.closest('[data-sham-line]');if(line)saveLineDraft(line.dataset.shamLine,{open:el.open});},true);
  document.addEventListener('click',event=>{
   const el=event.target.closest('button[data-sham]');if(!el||!el.closest('.sc'))return;
   const id=el.dataset.id||'';
   switch(el.dataset.sham){
+   case 'qty-minus':case 'qty-plus':{const line=el.closest('[data-sham-line]'),input=line?.querySelector('[data-sham-input="qty"]');if(!input)break;const n=Number(input.value)||1;input.value=String(Math.max(1,Math.min(999,Math.trunc(n)+(el.dataset.sham==='qty-plus'?1:-1))));saveLineDraft(line.dataset.shamLine,{qty:input.value});line.querySelector('.sc-item-warning').textContent='';break;}
    case 'category':active=id;el.closest('.sc-cat-list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));repaintProducts();break;
    case 'filters':{filters=!filters;el.setAttribute('aria-expanded',String(filters));const p=el.closest('.sc-search-area').querySelector('.sc-filter-pop');p.hidden=!filters;break;}
    case 'available':branchOnly=!branchOnly;render?.();break;
@@ -193,5 +225,5 @@ export function makeCustomer({render,setView}={}){
   if(form.dataset.shamForm==='address'&&f.addresses.length<20){const name=String(d.get('name')||'').trim().slice(0,32),value=String(d.get('value')||'').trim().slice(0,140);if(name&&value)f.addresses.push({name,value});}
   put(f);render?.();
  });
- return {render:shell,afterRender:()=>{},review};
+ return {render:shell,afterRender:()=>{},review,inlineLine,clearInline};
 }

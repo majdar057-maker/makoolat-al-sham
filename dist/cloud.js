@@ -27,7 +27,7 @@ export async function query(path,priv=false){if(!has)return null;return raw('/re
 export async function rpc(name,body){if(!has)throw new Error('المشروع السحابي غير مربوط بعد.');return raw('/rest/v1/rpc/'+name,{method:'POST',body,token:await authorized()})}
 export async function loadBranches(){return query('sham_branches?select=id,name,address,active,lat,lon,delivery_fee&order=name')}
 export async function getOperations(isStaff){
- const requests=[query('sham_orders?select=*&order=at.asc',true),query('sham_reviews?select=order_id,food,speed,heat,comment,at',true),query('sham_order_events?select=order_id,kind,reason,at&order=at.asc',true)];
+ const requests=[query('sham_orders?select=*&order=at.asc',true),query('sham_reviews?select=order_id,food,speed,at',true),query('sham_order_events?select=order_id,kind,reason,at&order=at.asc',true)];
  if(isStaff)requests.push(query('sham_staff?select=user_id,branch,role,display_name,available',true));
  const [orders,reviews,events,staff]=await Promise.all(requests),byId=new Map(),eventGroups=new Map();
  for(const r of reviews||[])byId.set(String(r.order_id),r);

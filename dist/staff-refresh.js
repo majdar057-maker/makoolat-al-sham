@@ -89,12 +89,16 @@ export function staffOrderExtras(o,c){
 function head(label,h,description){
  return '<header class="staff-section-head"><div><small>'+e(label)+'</small><h2>'+e(h)+'</h2><p>'+e(description)+'</p></div></header>';
 }
-const ratingValue=x=>Number.isFinite(Number(x))&&Number(x)>=1&&Number(x)<=5?e(Number(x))+' / 5':'—';
+const ratingStars=x=>{
+ const n=Number(x);
+ if(!Number.isInteger(n)||n<1||n>5)return '—';
+ return '<span class="staff-stars" role="img" aria-label="'+n+' من 5 نجوم" dir="ltr"><span aria-hidden="true">'+'★'.repeat(n)+'</span><span class="staff-star-empty" aria-hidden="true">'+'☆'.repeat(5-n)+'</span></span>';
+};
 function ratingsPanel(c){
  const branches=new Map(c.branches.map(b=>[b.id,b.name]));
  const orders=staffOrders(c).filter(o=>o.status==='done'&&o.rating).sort((a,b)=>String(b.rating.at||b.deliveredAt||b.at||'').localeCompare(String(a.rating.at||a.deliveredAt||a.at||'')));
  return '<section class="staff-panel">'+head('جودة التجربة','تقييمات الطلبات','التقييم مربوط بالطلب والفرع، وليس بالتقييمات العامة.')+
- (orders.length?'<div class="staff-ratings">'+orders.slice(0,40).map(o=>'<article class="staff-feedback"><header><b>طلب #'+e(o.id)+'</b><span>'+e(branches.get(o.branch)||'')+'</span></header><dl><div><dt>سرعة التوصيل</dt><dd>'+ratingValue(o.rating.speed)+'</dd></div><div><dt>جودة الأكل</dt><dd>'+ratingValue(o.rating.food)+'</dd></div><div><dt>حرارة الطعام</dt><dd>'+ratingValue(o.rating.heat??o.rating.temp??o.rating.temperature)+'</dd></div></dl>'+(o.rating.comment?'<blockquote>'+e(o.rating.comment)+'</blockquote>':'')+'</article>').join('')+'</div>':'<p class="staff-empty">ما في تقييمات محفوظة بعد. بتظهر هون بعد تقييم الطلب المُسلّم.</p>')+'</section>';
+ (orders.length?'<div class="staff-ratings">'+orders.slice(0,40).map(o=>'<article class="staff-feedback"><header><b>طلب #'+e(o.id)+'</b><span>'+e(branches.get(o.branch)||'')+'</span></header><dl><div><dt>سرعة التوصيل</dt><dd>'+ratingStars(o.rating.speed)+'</dd></div><div><dt>جودة الأكل</dt><dd>'+ratingStars(o.rating.food)+'</dd></div></dl></article>').join('')+'</div>':'<p class="staff-empty">ما في تقييمات محفوظة بعد. بتظهر هون بعد تقييم الطلب المُسلّم.</p>')+'</section>';
 }
 function cancellationPanel(c){
  const orders=staffOrders(c).filter(o=>canceled(o.status)).slice().reverse();
@@ -105,11 +109,46 @@ function roster(c){
  return '<section class="staff-panel">'+head('التشغيل اللحظي','سائقو الفرع','عند جهوزية الطلب، يُسند للمتاح اللي استلم أقل عدد من الطلبات اليوم.')+
  (drivers.length?'<div class="staff-roster">'+drivers.map(d=>'<article><div><strong>'+e(d.name)+'</strong>'+badge(d.available,d.busy)+'</div><dl><div><dt>المسند اليوم</dt><dd>'+d.jobs+'</dd></div><div><dt>المسلّم اليوم</dt><dd>'+d.done+'</dd></div></dl></article>').join('')+'</div>':'<p class="staff-empty">لا يوجد سائقون بهذا الفرع.</p>')+'</section>';
 }
-function adminOverview(c){
+const adminTabs={
+ overview:['نظرة عامة','المؤشرات والتشغيل'],
+ catalogue:['الأصناف','المنيو والتصنيفات'],
+ stock:['المخزون','توفّر وأسعار الفروع'],
+ orders:['الطلبات والتقييمات','متابعة الحالات'],
+ settings:['الإعدادات','التوصيل والعروض']
+};
+let adminPage='overview';
+export const adminView=()=>adminPage;
+function adminNav(){
+ return '<nav class="staff-admin-nav" aria-label="أقسام الإدارة">'+Object.entries(adminTabs).map(([id,[label,helper]],i)=>'<button type="button" class="sec" data-act="staff-admin-tab" data-id="'+id+'" '+(id===adminPage?'aria-current="page"':'')+'><span class="staff-nav-num" aria-hidden="true">0'+(i+1)+'</span><span><b>'+label+'</b><small>'+helper+'</small></span></button>').join('')+'</nav>';
+}
+function adminFilter(c){
  const selected=staffBranch(c);
- return '<section class="staff-panel">'+head('الرقابة العامة','متابعة الفروع','الإدارة العامة وحدها بتشوف الطلبات والتقييمات عبر الفروع.')+
- '<label class="staff-select">نطاق العرض<select class="ctrl" data-change="branch" aria-label="تصفية الإدارة حسب الفرع"><option value="">كل الفروع</option>'+c.branches.filter(active).map(b=>'<option value="'+e(b.id)+'" '+(b.id===selected?'selected':'')+'>'+e(b.name)+'</option>').join('')+'</select></label>'+
- '<div class="staff-branch-grid">'+c.branches.filter(b=>active(b)&&(!selected||b.id===selected)).map(b=>{const orders=(c.db.orders||[]).filter(o=>o.branch===b.id);const drivers=driverWorkload(c.db,b.id);return '<article><strong>'+e(b.name)+'</strong><dl><div><dt>قيد العمل</dt><dd>'+orders.filter(o=>o.status!=='done'&&!canceled(o.status)).length+'</dd></div><div><dt>المسلّم</dt><dd>'+orders.filter(o=>o.status==='done').length+'</dd></div><div><dt>سائقون متاحون</dt><dd>'+drivers.filter(d=>d.available&&!d.busy).length+'</dd></div></dl></article>'}).join('')+'</div></section>';
+ return '<label class="staff-select">نطاق العرض<select class="ctrl" data-change="branch" aria-label="تصفية الإدارة حسب الفرع"><option value="">كل الفروع</option>'+c.branches.filter(active).map(b=>'<option value="'+e(b.id)+'" '+(b.id===selected?'selected':'')+'>'+e(b.name)+'</option>').join('')+'</select></label>';
+}
+function adminOverview(c){
+ const selected=staffBranch(c),orders=staffOrders(c),today=day(Date.now()),done=orders.filter(o=>o.status==='done'&&day(o.deliveredAt||o.at)===today);
+ const scopedBranches=c.branches.filter(b=>active(b)&&(!selected||b.id===selected));
+ return '<section class="staff-panel">'+head('الرقابة العامة','متابعة الفروع','الإدارة العامة وحدها بتشوف الطلبات والتقييمات عبر الفروع.')+adminFilter(c)+
+ '<div class="staff-admin-metrics"><article><span>الفروع بنطاق العرض</span><strong>'+scopedBranches.length+'</strong></article><article><span>الطلبات قيد العمل</span><strong>'+orders.filter(o=>o.status!=='done'&&!canceled(o.status)).length+'</strong></article><article><span>الكاش المسجّل اليوم</span><strong>'+currency(done.reduce((sum,o)=>sum+(Number(o.price)||0),0))+'</strong></article></div>'+
+ '<div class="staff-branch-grid">'+scopedBranches.map(b=>{const orders=(c.db.orders||[]).filter(o=>o.branch===b.id);const drivers=driverWorkload(c.db,b.id);return '<article><strong>'+e(b.name)+'</strong><dl><div><dt>قيد العمل</dt><dd>'+orders.filter(o=>o.status!=='done'&&!canceled(o.status)).length+'</dd></div><div><dt>المسلّم اليوم</dt><dd>'+orders.filter(o=>o.status==='done'&&day(o.deliveredAt||o.at)===today).length+'</dd></div><div><dt>سائقون متاحون</dt><dd>'+drivers.filter(d=>d.available&&!d.busy).length+'</dd></div></dl></article>'}).join('')+'</div></section>';
+}
+function adminCatalogue(c){
+ const list=Array.isArray(c.db.products)?c.db.products:[];
+ return '<section class="staff-panel">'+head('المنيو','قائمة الأصناف','الأسعار والتوفّر حسب الفرع من قسم المخزون.')+
+ (list.length?'<ul class="staff-catalogue">'+list.map(p=>'<li><strong>'+e(p.name)+'</strong><span>'+e(p.category||'غير مصنف')+'</span></li>').join('')+'</ul>':'<p class="staff-empty">لا توجد أصناف بعد.</p>')+'</section>';
+}
+const adminStages={new:'وصل الطلب',accepted:'قيد التحضير',ready:'جاهز',assigned:'عند السائق',done:'تم التسليم'};
+function adminOrdersPanel(c){
+ const list=staffOrders(c).filter(o=>!canceled(o.status)).slice().sort((x,y)=>String(y.at||'').localeCompare(String(x.at||'')));
+ const names=new Map(c.branches.map(b=>[b.id,b.name]));
+ return '<section class="staff-panel">'+head('تشغيل الفروع','طلبات الزبائن','تابع حالة الطلب من وقت وصوله حتى التسليم.')+adminFilter(c)+
+ (list.length?'<div class="staff-admin-orders">'+list.slice(0,40).map(o=>'<article class="staff-feedback"><header><b>طلب #'+e(o.id)+'</b><span class="staff-order-status">'+e(adminStages[o.status]||o.status)+'</span></header><p>'+e(names.get(o.branch)||'')+' · '+e(hour(o.at))+' · '+currency(o.price)+'</p><ul>'+(Array.isArray(o.lines)?o.lines.map(l=>'<li>'+e(l.name)+' × '+e(l.qty)+(l.note?' · '+e(l.note):'')+'</li>').join(''):'')+'</ul>'+staffOrderExtras(o,c)+'</article>').join('')+'</div>':'<p class="staff-empty">لا توجد طلبات ضمن النطاق المختار.</p>')+'</section>';
+}
+function adminPanels(html,c){
+ const section=adminView();
+ const panels={overview:()=>adminOverview(c),catalogue:()=>adminCatalogue(c),orders:()=>adminOrdersPanel(c)+ratingsPanel(c)+cancellationPanel(c)};
+ if(section==='overview'||section==='orders')return panels[section]();
+ return '<div class="staff-original staff-admin-form">'+html+'</div>'+(panels[section]?.()||'');
 }
 function deliveryContext(c){
  const branch=staffBranch(c),drivers=driverWorkload(c.db,branch),id=driverChoice(c),d=drivers.find(x=>x.id===id);
@@ -123,8 +162,9 @@ export function enhanceStaff(html,c){
  const branch=staffBranch(c),name=c.branches.find(b=>b.id===branch)?.name;
  const text=c.role==='admin'?'الإدارة العامة':c.role==='delivery'?'مركز التوصيل':'نقطة المبيعات';
  const scopeChip='<aside class="staff-scope"><span class="staff-suite">'+e(text)+'</span><span class="staff-scope-name">'+e(name||(c.role==='admin'?'كل الفروع':'لا يوجد فرع'))+'</span><span class="staff-scope-mode">'+(c.membership?'نطاق الحساب':'بيانات تجريبية')+'</span></aside>';
- const pre=c.role==='admin'?adminOverview(c):c.role==='delivery'?deliveryContext(c):'';
- const post=c.role==='admin'?ratingsPanel(c)+cancellationPanel(c):c.role==='sales'&&c.salesView==='orders'?roster(c)+ratingsPanel(c)+cancellationPanel(c):'';
+ if(c.role==='admin')return '<div class="staff-shell staff-admin" data-staff-role="admin">'+scopeChip+adminNav()+adminPanels(html,c)+'</div>';
+ const pre=c.role==='delivery'?deliveryContext(c):'';
+ const post=c.role==='sales'&&c.salesView==='orders'?roster(c)+ratingsPanel(c)+cancellationPanel(c):'';
  return '<div class="staff-shell'+(c.role==='sales'&&c.salesView==='orders'?' staff-has-sidebar':'')+'" data-staff-role="'+e(c.role)+'">'+scopeChip+pre+'<div class="staff-original">'+html+'</div>'+post+'</div>';
 }
 
@@ -140,6 +180,9 @@ function eligible(c,o,kind){return ['sales','admin'].includes(c.role)&&o&&(kind=
 export function staffClick(event,c){
  const el=event.target.closest('[data-act^="staff-"]');if(!el)return false;
  const kind=el.dataset.act.slice(6);
+ if(kind==='admin-tab'&&c.role==='admin'&&Object.hasOwn(adminTabs,el.dataset.id)){
+  adminPage=el.dataset.id;c.render();globalThis.document?.querySelector('.staff-admin-nav [aria-current=page]')?.focus({preventScroll:true});return true;
+ }
  if(kind==='availability'&&c.role==='delivery'&&!c.membership){
   const branch=staffBranch(c),d=driverWorkload(c.db,branch).find(x=>x.id===el.dataset.id&&x.id===driverChoice(c));
   if(!d||d.busy)return true;

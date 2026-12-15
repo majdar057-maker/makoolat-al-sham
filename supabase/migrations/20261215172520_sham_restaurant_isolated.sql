@@ -36,7 +36,7 @@ create table public.sham_orders (
  driver uuid references public.sham_staff(user_id) on delete restrict,
  status text not null default 'new' check(status in ('new','accepted','ready','assigned','done','cancelled')),
  type text not null check(type in ('pickup','delivery')),
- destination text, time text,
+ destination text, time text, contact_phone text, pin jsonb,
  lines jsonb not null, sub bigint not null check(sub >= 0),
  price bigint not null check(price >= 0), delivery_fee integer not null check(delivery_fee >= 0),
  at timestamptz not null default now(),done_at timestamptz, assigned_at timestamptz,
@@ -49,7 +49,6 @@ create table public.sham_order_events (
 create table public.sham_reviews (
  order_id bigint primary key references public.sham_orders on delete restrict,
  food integer not null check(food between 1 and 5), speed integer not null check(speed between 1 and 5),
- heat integer not null check(heat between 1 and 5), comment text not null default '' check(length(comment)<=500),
  at timestamptz not null default now()
 );
 create index sham_staff_scope on public.sham_staff(branch,role,user_id);
@@ -134,7 +133,7 @@ create function sham_private.release_lines(p_branch text,p_lines jsonb) returns 
  where i.branch=p_branch and i.product=line.id
 $$;
 
-create function sham_private.place(p_branch text,p_lines jsonb,p_type text,p_destination text,p_time text,p_request uuid)
+create function sham_private.place(p_branch text,p_lines jsonb,p_type text,p_destination text,p_time text,p_request uuid,p_contact_phone text default null,p_pin jsonb default null)
 returns public.sham_orders language plpgsql security definer set search_path='' as $$
 declare o public.sham_orders; b public.sham_branches; payload jsonb; subtotal bigint; delivery integer;
   u uuid:=auth.uid();
@@ -143,6 +142,11 @@ begin
  if p_request is null or p_type is null or p_type not in ('pickup','delivery') then raise exception 'invalid checkout'; end if;
  if p_type='delivery' and (p_destination is null or length(btrim(p_destination)) not between 3 and 300)
  then raise exception 'invalid destination'; end if;
+ if p_contact_phone is not null and p_contact_phone !~ '^[+]?[0-9]{7,15}$' then raise exception 'invalid contact phone'; end if;
+ if p_pin is not null then
+   if jsonb_typeof(p_pin)<>'object' or jsonb_typeof(p_pin->'lat') is distinct from 'number' or jsonb_typeof(p_pin->'lon') is distinct from 'number' then raise exception 'invalid pin'; end if;
+   if abs((p_pin->>'lat')::numeric)>90 or abs((p_pin->>'lon')::numeric)>180 then raise exception 'invalid pin'; end if;
+ end if;
  if nullif(p_time,'') is not null and p_time<>'الآن' then
    if p_time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'invalid time'; end if;
    if p_time::time <= (now() at time zone 'Asia/Damascus')::time then raise exception 'choose a later time today'; end if;
@@ -155,9 +159,9 @@ begin
  payload:=sham_private.reserved_lines(p_branch,p_lines);
  select sum((x->>'price')::bigint*(x->>'qty')::integer) into subtotal from jsonb_array_elements(payload) x;
  delivery:=case when p_type='delivery' then b.delivery_fee else 0 end;
- insert into public.sham_orders(branch,customer,type,destination,time,lines,sub,price,delivery_fee,request_key)
+ insert into public.sham_orders(branch,customer,type,destination,time,lines,sub,price,delivery_fee,request_key,contact_phone,pin)
  values(p_branch,u,p_type,case when p_type='delivery' then btrim(p_destination) else null end,coalesce(nullif(p_time,''),'الآن'),
- payload,subtotal,subtotal+delivery,delivery,p_request) returning * into o;
+ payload,subtotal,subtotal+delivery,delivery,p_request,case when p_type='delivery' then p_contact_phone end,case when p_type='delivery' then p_pin end) returning * into o;
  insert into public.sham_order_events(order_id,kind,actor) values(o.id,'new',u);
  return o;
 end $$;
@@ -231,13 +235,13 @@ begin
  return o;
 end $$;
 
-create function sham_private.review(p_order bigint,p_food int,p_speed int,p_heat int,p_comment text)
+create function sham_private.review(p_order bigint,p_food int,p_speed int)
 returns public.sham_reviews language plpgsql security definer set search_path='' as $$
 declare r public.sham_reviews; u uuid:=auth.uid();
 begin
  if u is null or not exists(select 1 from public.sham_orders o where o.id=p_order and o.customer=u and o.status='done')
  then raise exception 'order not available' using errcode='42501'; end if;
- insert into public.sham_reviews(order_id,food,speed,heat,comment) values(p_order,p_food,p_speed,p_heat,coalesce(p_comment,''))
+ insert into public.sham_reviews(order_id,food,speed) values(p_order,p_food,p_speed)
  returning * into r;
  return r;
 end $$;
@@ -267,13 +271,13 @@ end $$;
 -- The helper parameters never grant a role. All entry points re-check auth.uid().
 revoke execute on all functions in schema sham_private from public,anon,authenticated;
 grant execute on function sham_private.is_staff(text,text),sham_private.can_see_staff(uuid,text) to authenticated;
-grant execute on function sham_private.place(text,jsonb,text,text,text,uuid),sham_private.advance(bigint,text),
- sham_private.change_order(bigint,jsonb,text,boolean),sham_private.review(bigint,int,int,int,text),
+grant execute on function sham_private.place(text,jsonb,text,text,text,uuid,text,jsonb),sham_private.advance(bigint,text),
+ sham_private.change_order(bigint,jsonb,text,boolean),sham_private.review(bigint,int,int),
  sham_private.driver_available(boolean),sham_private.menu_set(text,text,int,int) to authenticated;
 
-create function public.sham_place(p_branch text,p_lines jsonb,p_type text,p_destination text,p_time text,p_request uuid)
+create function public.sham_place(p_branch text,p_lines jsonb,p_type text,p_destination text,p_time text,p_request uuid,p_contact_phone text default null,p_pin jsonb default null)
  returns public.sham_orders language sql security invoker set search_path='' as $$
- select sham_private.place(p_branch,p_lines,p_type,p_destination,p_time,p_request)
+ select sham_private.place(p_branch,p_lines,p_type,p_destination,p_time,p_request,p_contact_phone,p_pin)
 $$;
 create function public.sham_advance(p_order bigint,p_next text)
  returns public.sham_orders language sql security invoker set search_path='' as $$
@@ -287,9 +291,9 @@ create function public.sham_cancel(p_order bigint,p_reason text)
  returns public.sham_orders language sql security invoker set search_path='' as $$
  select sham_private.change_order(p_order,null,p_reason,true)
 $$;
-create function public.sham_review(p_order bigint,p_food int,p_speed int,p_heat int,p_comment text)
+create function public.sham_review(p_order bigint,p_food int,p_speed int)
  returns public.sham_reviews language sql security invoker set search_path='' as $$
- select sham_private.review(p_order,p_food,p_speed,p_heat,p_comment)
+ select sham_private.review(p_order,p_food,p_speed)
 $$;
 create function public.sham_driver_available(p_available boolean)
  returns public.sham_staff language sql security invoker set search_path='' as $$
@@ -299,11 +303,11 @@ create function public.sham_menu_set(p_branch text,p_product text,p_price int,p_
  returns public.sham_branch_menu language sql security invoker set search_path='' as $$
  select sham_private.menu_set(p_branch,p_product,p_price,p_stock)
 $$;
-revoke execute on function public.sham_place(text,jsonb,text,text,text,uuid),public.sham_advance(bigint,text),
- public.sham_change(bigint,jsonb,text),public.sham_cancel(bigint,text),public.sham_review(bigint,int,int,int,text),
+revoke execute on function public.sham_place(text,jsonb,text,text,text,uuid,text,jsonb),public.sham_advance(bigint,text),
+ public.sham_change(bigint,jsonb,text),public.sham_cancel(bigint,text),public.sham_review(bigint,int,int),
  public.sham_driver_available(boolean),public.sham_menu_set(text,text,int,int) from public,anon,authenticated;
-grant execute on function public.sham_place(text,jsonb,text,text,text,uuid),public.sham_advance(bigint,text),
- public.sham_change(bigint,jsonb,text),public.sham_cancel(bigint,text),public.sham_review(bigint,int,int,int,text),
+grant execute on function public.sham_place(text,jsonb,text,text,text,uuid,text,jsonb),public.sham_advance(bigint,text),
+ public.sham_change(bigint,jsonb,text),public.sham_cancel(bigint,text),public.sham_review(bigint,int,int),
  public.sham_driver_available(boolean),public.sham_menu_set(text,text,int,int) to authenticated;
 
 -- Supabase uses RLS when filtering events from these replicated tables.

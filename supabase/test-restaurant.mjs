@@ -42,7 +42,7 @@ assert.equal(Number((await sql("select stock from public.sham_branch_menu where 
 await assert.rejects(sql("update public.sham_orders set status='done'"), /permission denied/);
 await assert.rejects(sql("select public.sham_menu_set('a','dish',3,99)"), /admin required/);
 await assert.rejects(move(a.id,'done'), /not available/);
-await assert.rejects(sql('select public.sham_review($1,5,5,5,$2)',[a.id,'early']), /not available/);
+await assert.rejects(sql('select public.sham_review($1,5,5)',[a.id]), /not available/);
 await as(2);
 assert.equal((await sql('select id from public.sham_orders')).length,0);
 const b=await order(12);
@@ -66,8 +66,8 @@ assert.deepEqual((await sql('select id from public.sham_orders')).map(x=>x.id),[
 await assert.rejects(move(b.id,'done'), /transition not permitted/);
 assert.equal((await move(a.id,'done')).status,'done');
 await as(1);
-await sql('select public.sham_review($1,5,4,3,$2)',[a.id,'Good']);
-await assert.rejects(sql('select public.sham_review($1,4,4,4,$2)',[a.id,'duplicate']), /duplicate key/);
+await sql('select public.sham_review($1,5,4)',[a.id]);
+await assert.rejects(sql('select public.sham_review($1,4,4)',[a.id]), /duplicate key/);
 await as(3);
 assert.equal((await sql('select * from public.sham_reviews')).length,1);
 assert.ok((await sql('select * from public.sham_order_events')).length>=7);
