@@ -55,36 +55,39 @@ function navRender(){
  target.innerHTML=list.map(([k,label])=>`<button data-act="nav" data-id="${k}" type="button" ${active===k?'aria-current="page"':''}>${ico(k)}${esc(label)}${role==='customer'&&k==='cart'&&cart.length?`<span class="count">${cart.length}</span>`:''}</button>`).join('');
 }
 function totals(){if(net.cloudEnabled()){const sub=cart.reduce((n,x)=>n+x.price*x.qty,0),del=checkoutType==='pickup'?0:Number(branchBy(branch)?.delivery_fee||0);return {sub,cut:0,del,used:0,total:sub+del}}const km=loc&&branchBy(branch)?.lat?distance(loc,branchBy(branch)):3;return breakdown(cart,db.config,km,checkoutType==='pickup',!db.customers[profile],!!db.customers[refCode]&&refCode!==profile&&!db.customers[profile],0)}
+const showcaseAddress='عنوان تدريب داخل النسخة التجريبية';
+let reopenCheckoutAfterLogin=false;
 function basket(){
  const t=totals();
- pop(`<h2 id="modal-heading">سلّتك · ${esc(branchBy(branch)?.name||'')}</h2><p class="dim">${net.cloudEnabled()?'الدفع نقداً عند الاستلام. تحقق من التفاصيل قبل التأكيد.':'الطلب للتجربة فقط، لا تستخدم معلومات تواصل أو عنواناً حقيقياً.'}</p>
+ pop(`<h2 id="modal-heading">سلّتك · ${esc(branchBy(branch)?.name||'')}</h2><p class="dim">${net.showcaseMode?'طلب تدريبي فقط. لا تُدخل أي معلومات شخصية.':net.cloudEnabled()?'الدفع نقداً عند الاستلام. تحقق من التفاصيل قبل التأكيد.':'الطلب للتجربة فقط، لا تستخدم معلومات تواصل أو عنواناً حقيقياً.'}</p>
  ${cart.map((l,i)=>`<div class="orderline"><div><b>${esc(l.name)} × ${l.qty}</b><br><small>${esc(l.note)}</small></div><span class="price">${money(l.qty*l.price)}</span><button class="sec" data-act="remove" data-id="${i}">إزالة</button></div>`).join('')||'<p>السلة فاضية.</p>'}
  ${cart.length?`<div class="summary gap">${net.cloudEnabled()?'':`<p>باقي ${money(Math.max(0,db.config.free-t.sub))} على التوصيل المجاني.</p>`}
  <label class="field">طريقة الاستلام<select class="ctrl" id="delivery-type" data-change="delivery"><option value="pickup" ${checkoutType==='pickup'?'selected':''}>استلام من الفرع</option><option value="delivery" ${checkoutType==='delivery'?'selected':''}>توصيل ${net.cloudEnabled()?'':'تجريبي'}</option></select></label>
- ${checkoutType==='delivery'?`<label class="field">عنوان التوصيل<input id="sham-dest" class="ctrl" maxlength="160" placeholder="${net.cloudEnabled()?'المنطقة والشارع ورقم البناء':'عنوان تجريبي، مثال: ساحة العباسيين'}" value="${esc(area)}"></label>
- <label class="field">هاتف للتواصل (اختياري)<input id="sham-phone" class="ctrl" dir="ltr" type="tel" maxlength="25" value="${esc(checkoutPhone)}"></label>${mapMarkup(checkoutPin)}`:''}
+ ${checkoutType==='delivery'?(net.showcaseMode?`<p class="dim">${showcaseAddress}</p>`:`<label class="field">عنوان التوصيل<input id="sham-dest" class="ctrl" maxlength="160" placeholder="${net.cloudEnabled()?'المنطقة والشارع ورقم البناء':'عنوان تجريبي، مثال: ساحة العباسيين'}" value="${esc(area)}"></label>
+ <label class="field">هاتف للتواصل (اختياري)<input id="sham-phone" class="ctrl" dir="ltr" type="tel" maxlength="25" value="${esc(checkoutPhone)}"></label>${mapMarkup(checkoutPin)}`):''}
  <label class="field">وقت اليوم (فارغ = الآن)<input id="schedule" class="ctrl" type="time" value="${esc(schedule)}"></label>
  ${net.cloudEnabled()?'':`<label class="field">رمز الإحالة (اختياري)<input id="ref" class="ctrl" maxlength="20" value="${esc(refCode)}" dir="ltr"></label>`}
  <b>الوجبات: ${money(t.sub)} · التوصيل: ${money(t.del)} · الخصم: ${money(t.cut+t.used)}</b>
- <span class="price">كاش عند الاستلام: ${money(t.total)}</span><button data-act="place">تأكيد طلب ${net.cloudEnabled()?'':'تجريبي'}</button></div>`:''}`);
+ <span class="price">كاش عند الاستلام: ${money(t.total)}</span><button data-act="place">تأكيد طلب ${net.cloudEnabled()&&!net.showcaseMode?'':'تجريبي'}</button></div>`:''}`);
  orderMap.bind(modal.querySelector('.checkout-map'),checkoutPin);
 }
 async function orderStart(){
  if(!cart.length)return;
  const time=$('#schedule').value;
- const address=checkoutType==='delivery'?($('#sham-dest')?.value||'').trim():null;
- const number=checkoutType==='delivery'?($('#sham-phone')?.value||'').trim():'';
+ const address=checkoutType==='delivery'?(net.showcaseMode?showcaseAddress:($('#sham-dest')?.value||'').trim()):null;
+ const number=!net.showcaseMode&&checkoutType==='delivery'?($('#sham-phone')?.value||'').trim():'';
  const phone=number?phoneValue(number):null;
  if(number&&!phone){alert('رقم التواصل غير صالح. اكتب الرقم بالأرقام أو اتركه فارغاً.');return}
  if(time&&time<=clock24()){alert('اختار وقت لاحق اليوم بتوقيت دمشق.');return}
  if(net.cloudEnabled()){
-  if(!net.who()){loginBox();return}
+  if(!net.who()){if(net.showcaseMode){schedule=time;reopenCheckoutAfterLogin=true;}loginBox();return}
   area=address||'';
   if(checkoutType==='delivery'&&area.length<5&&!checkoutPin){alert('اكتب عنوان التوصيل.');return}
   const submit=modal.querySelector('[data-act=place]');if(submit.disabled)return;submit.disabled=true;
-  const args={p_branch:branch,p_lines:cart.map(x=>({id:x.id,qty:x.qty,note:x.note})),p_type:checkoutType,p_destination:checkoutType==='delivery'?(area||(checkoutPin?'دبوس موقع التوصيل':null)):null,p_time:time||'الآن',p_contact_phone:phone,p_pin:checkoutType==='delivery'?checkoutPin:null};
+  const args={p_branch:branch,p_lines:cart.map(x=>({id:x.id,qty:x.qty,note:net.showcaseMode?'':x.note})),p_type:checkoutType,p_destination:checkoutType==='delivery'?(area||(checkoutPin?'دبوس موقع التوصيل':null)):null,p_time:time||'الآن',p_contact_phone:phone,p_pin:!net.showcaseMode&&checkoutType==='delivery'?checkoutPin:null};
+  if(net.showcaseMode)args.p_expected_price=totals().total;
   const sig=JSON.stringify(args);if(cloudRequest?.sig!==sig)cloudRequest={sig,id:crypto.randomUUID()};args.p_request=cloudRequest.id;
-  try{await net.rpc('sham_place',args);cloudRequest=null;cart.length=0;schedule='';area='';checkoutPhone='';checkoutPin=null;modal.close();await refreshCloud();setView('orders')}catch(err){alert(err.message);submit.disabled=false}
+  try{await net.rpc(net.showcaseMode?'sham_place_confirmed':'sham_place',args);cloudRequest=null;cart.length=0;schedule='';area='';checkoutPhone='';checkoutPin=null;modal.close();await refreshCloud();setView('orders')}catch(err){alert(err.message);submit.disabled=false}
   return
  }
  db=read();const need={};for(const l of cart){const p=db.products.find(x=>x.id===l.id);if(!p||db.prices[branch]?.[l.id]!==l.price){alert('السعر تغيّر. راجع السلة بالفرع.');return}need[p.group]=(need[p.group]||0)+l.qty*p.units;}
@@ -200,7 +203,7 @@ function render(){
  if(net.cloudEnabled()&&role!=='admin'&&role!=='customer'&&!staffAccount)$('#app-nav').hidden=true;
  if(net.cloudEnabled()&&remoteError)app.insertAdjacentHTML('afterbegin','<p class="notice" role="status">'+esc(remoteError)+'</p>');
  if(net.cloudEnabled()&&role==='delivery'&&staffAccount)app.insertAdjacentHTML('beforeend','<button class="sec" data-act="cloud-available">'+(staffAccount.available?'وقف استقبال الطلبات':'أنا متاح للتوصيل')+'</button>');
- if(net.cloudEnabled()&&(role==='customer'||staffAccount))app.insertAdjacentHTML('beforeend',net.who()?'<button class="sec" data-act="cloud-logout">تسجيل الخروج</button>':'<button class="sec" data-act="cloud-login">تسجيل الدخول للطلب</button>');$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
+ if(net.cloudEnabled()&&(role==='customer'||staffAccount))app.insertAdjacentHTML('beforeend',net.who()?'<button class="sec" data-act="cloud-logout">تسجيل الخروج</button>':'<button class="sec" data-act="cloud-login">تسجيل الدخول للطلب</button>');$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
 document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEnabled()||staffAccount)&&staffClick(e,staffContext()))return;const el=e.target.closest('[data-act]');if(!el)return;const id=el.dataset.id;switch(el.dataset.act){
  case 'nav':if(role==='customer')setView(id);else{if(role==='delivery')driverView=id;else if(role==='sales')salesView=id;render();window.scrollTo({top:0,behavior:'instant'})}break;
  case 'go-menu':if(!branch)setView('branches');else document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});break;
@@ -218,7 +221,7 @@ document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEna
  case 'cloud-available':if(role==='delivery'&&staffAccount){try{await net.rpc('sham_driver_available',{p_available:!staffAccount.available});await refreshCloud();render()}catch(e){alert(e.message)}}break;
  case 'cloud-login':loginBox();break;case 'cloud-logout':await net.signOut();staffAccount=null;db.orders=[];profile=readProfile();chrome.clear();render();break;
  case 'xlsx':if(role==='sales'){const r=salesData(staffOrders(staffContext()));if(r.orders.length)downloadSalesXlsx(r);}break;
- case 'close':modal.close();break;case 'branch':pick(id);break;case 'gps':locate();break;case 'gps-demo':{const points=[{...branchBy('baghdad'),lat:33.510,lon:36.300},{...branchBy('sadat'),lat:33.512,lon:36.302}];suggest=nearest(points,{lat:33.5119,lon:36.3021});gpsMsg='محاكاة فقط، ما استخدمنا موقعك: الأقرب بالإحداثيات الوهمية '+suggest.b.name;render();break;}case 'invite':invite();break;
+ case 'close':if(net.showcaseMode)reopenCheckoutAfterLogin=false;modal.close();break;case 'branch':pick(id);break;case 'gps':locate();break;case 'gps-demo':{const points=[{...branchBy('baghdad'),lat:33.510,lon:36.300},{...branchBy('sadat'),lat:33.512,lon:36.302}];suggest=nearest(points,{lat:33.5119,lon:36.3021});gpsMsg='محاكاة فقط، ما استخدمنا موقعك: الأقرب بالإحداثيات الوهمية '+suggest.b.name;render();break;}case 'invite':invite();break;
  case 'copy':try{await navigator.clipboard.writeText(id);el.textContent='اننسخ الرابط'}catch{modal.querySelector('input').select()};break;
  case 'chat':chat();break;case 'ask':chatOut=id==='nutrition'?'ما في قيم غذائية معتمدة بهالنسخة.':shopItems().filter(x=>x.badge===(id==='new'?'جديد':'شائع')).map(x=>x.name).join('، ')||'ما في أصناف موسومة بهالخانة للفرع حالياً.';chat();break;
  case 'add-inline':if(role==='customer')addInline(id,el);break;
@@ -234,17 +237,17 @@ window.addEventListener('storage',e=>{if(!net.cloudEnabled()&&e.key===store){db=
 $('#brand-img').src=base+'media/brand.jpg';$('#open-cart').onclick=basket;if($('#cartbar-open'))$('#cartbar-open').onclick=basket;
 try{latest=localStorage.getItem('sham-last-order')}catch{}
 if(role!=='customer')branch=staffBranch(staffContext());
-if(net.cloudEnabled()){db={...seed(branches),orders:[]};if(net.branchCashierMode){branches=[];branch='';Object.assign(db,{products:[],prices:{},stock:{},drivers:[]});}if(net.who())profile=net.who();}
+if(net.cloudEnabled()){db={...seed(branches),orders:[]};if(net.usernameMode){branches=[];branch='';Object.assign(db,{products:[],prices:{},stock:{},drivers:[]});}if(net.who())profile=net.who();}
 render();
-function loginBox(){if(!net.cloudEnabled())return;const user=net.branchCashierMode?'<label class="field">اسم المستخدم<input dir="ltr" class="ctrl" spellcheck="false" autocapitalize="none" inputmode="text" type="text" name="email" autocomplete="username" maxlength="45" required></label>':'<label class="field">البريد<input class="ctrl" type="email" name="email" autocomplete="username" required></label>';pop('<h2 id="modal-heading">دخول الحساب</h2><form id="cloud-login-form">'+user+'<label class="field">كلمة السر<input class="ctrl" type="password" name="password" autocomplete="current-password" required></label><button>دخول</button><p role="status"></p></form>')}
-async function doLogin(form){const data=new FormData(form),msg=form.querySelector('p');try{await net.signIn(data.get('email'),data.get('password'));profile=net.who();await refreshCloud();if(role!=='customer'&&!staffAccount){await net.signOut();db.orders=[];profile=readProfile();msg.textContent='هذا الحساب مو مخوّل لهالواجهة.';return}modal.close();render()}catch(e){msg.textContent=e.message}}
+function loginBox(){if(!net.cloudEnabled())return;const user=net.usernameMode?'<label class="field">اسم المستخدم<input dir="ltr" class="ctrl" spellcheck="false" autocapitalize="none" inputmode="text" type="text" name="email" autocomplete="username" maxlength="45" required></label>':'<label class="field">البريد<input class="ctrl" type="email" name="email" autocomplete="username" required></label>';pop('<h2 id="modal-heading">دخول الحساب</h2><form id="cloud-login-form">'+user+'<label class="field">كلمة السر<input class="ctrl" type="password" name="password" autocomplete="current-password" required></label><button>دخول</button><p role="status"></p></form>')}
+async function doLogin(form){const data=new FormData(form),msg=form.querySelector('p');try{await net.signIn(data.get('email'),data.get('password'));profile=net.who();await refreshCloud();if(role!=='customer'&&!staffAccount){await net.signOut();db.orders=[];profile=readProfile();msg.textContent='هذا الحساب مو مخوّل لهالواجهة.';return}modal.close();render();if(net.showcaseMode&&reopenCheckoutAfterLogin){reopenCheckoutAfterLogin=false;basket();}}catch(e){msg.textContent=e.message}}
 async function refreshCloud(){
  if(!net.cloudEnabled())return;
  try{
-  if(net.branchCashierMode&&!navigator.onLine){remoteError='انقطع الاتصال: الطلبات المعروضة غير محدّثة.';return;}
+  if(net.usernameMode&&!navigator.onLine){remoteError='انقطع الاتصال: الطلبات المعروضة غير محدّثة.';return;}
   const [remote,catalog]=await Promise.all([net.loadBranches(),net.getCatalog()]);
-  if(net.branchCashierMode||remote?.length)branches=remote||[];
-  if(net.branchCashierMode||catalog[0]?.length){db.products=(catalog[0]||[]).map(p=>({...p,group:p.id,units:1}));db.prices={};db.stock={};for(const r of catalog[1]||[]){(db.prices[r.branch]??={})[r.product]=r.price;(db.stock[r.branch]??={})[r.product]=r.stock;}}
+  if(net.usernameMode||remote?.length)branches=remote||[];
+  if(net.usernameMode||catalog[0]?.length){db.products=(catalog[0]||[]).map(p=>({...p,group:p.id,units:1}));db.prices={};db.stock={};for(const r of catalog[1]||[]){(db.prices[r.branch]??={})[r.product]=r.price;(db.stock[r.branch]??={})[r.product]=r.stock;}}
   if(net.who()){const data=await net.getOperations(role!=='customer');const expected=role;staffAccount=data.staff.find(x=>x.user_id===net.who()&&x.role===expected)||null;
   if(role!=='customer'&&staffAccount?.branch)branch=staffAccount.branch;
   db.orders=data.orders;db.drivers=data.staff.filter(x=>x.role==='delivery').map(x=>({id:x.user_id,branch:x.branch,name:x.display_name,available:x.available}));}
@@ -252,7 +255,7 @@ async function refreshCloud(){
  }catch(e){remoteError='تعذّر تحديث بيانات المشروع السحابي. '+e.message;}
 }
 if(net.cloudEnabled()){
- if(net.branchCashierMode){window.addEventListener('offline',()=>{remoteError='انقطع الاتصال: الطلبات المعروضة غير محدّثة.';render()});window.addEventListener('online',()=>refreshCloud().then(render));}
+ if(net.usernameMode){window.addEventListener('offline',()=>{remoteError='انقطع الاتصال: الطلبات المعروضة غير محدّثة.';render()});window.addEventListener('online',()=>refreshCloud().then(render));}
  refreshCloud().then(render);
  setInterval(async()=>{if(net.who()&&!document.hidden&&!modal.open){await refreshCloud();if(!app.contains(document.activeElement)||document.activeElement?.tagName==='BUTTON')render()}},4500);
 }
