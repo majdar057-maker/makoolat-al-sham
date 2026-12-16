@@ -74,6 +74,8 @@ export function addChime() {
  }catch{}
 }
 const asset=(base,file)=>base+'media/'+encodeURIComponent(file);
+const stateWords={available:'متاح',busy:'مشغول',crowded:'مزدحم',closed:'مغلق'};
+const branchStatus=b=>stateWords[b?.service_state]||'';
 const safeAsset=(base,file)=>{
  const s=typeof file==='string'?file:'';
  if(/^[\w.-]+\.(?:webp|png|jpe?g|avif)$/i.test(s))return asset(base,s);
@@ -81,7 +83,7 @@ const safeAsset=(base,file)=>{
   const u=new URL(s);
   if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash)return '';
   if(u.hostname==='majdar057-maker.github.io'&&/^\/makoolat-al-sham\/media\/[\w.%-]+\.(?:webp|png|jpe?g|avif)$/i.test(u.pathname))return u.href;
-  if(u.hostname==='barbjcacuvqsjgckpzol.supabase.co'&&/^\/storage\/v1\/object\/public\/sham-menu-images\/[\w.-]+\.(?:webp|png|jpe?g)$/i.test(u.pathname))return u.href;
+  if(u.hostname==='barbjcacuvqsjgckpzol.supabase.co'&&/^\/storage\/v1\/object\/public\/(?:sham-menu-images\/|sham-show-branch-photos\/[\w-]+\/)[\w.-]+\.(?:webp|png|jpe?g)$/i.test(u.pathname))return u.href;
  }catch{}
  return '';
 };
@@ -112,7 +114,7 @@ export function makeCustomer({render,setView}={}){
   const shown=full?bs:bs.filter(x=>x.active).slice(0,4);
   return `<section class="sc-section sc-branches" id="branches"><div class="sc-heading"><div><p class="sc-label">من أي منطقة؟</p><h2>فروع مأكولات الشام</h2></div>${full?'<button class="sc-inline" type="button" data-sham="available" aria-pressed="'+branchOnly+'">'+(branchOnly?'عرض الكل':'الفروع الموجودة فقط')+'</button>':'<button class="sc-inline" type="button" data-act="nav" data-id="branches">كل الفروع ←</button>'}</div>
    ${full?`<div class="sc-locate"><button type="button" data-act="gps">${ic('pin')} استخدم موقعي</button><small>رح نظهر كل الفروع إذا ما توفر اقتراح موثوق.</small></div>${state.gpsMsg?`<p class="notice" role="status">${e(state.gpsMsg)}${state.suggest?.b?.id?` <button type="button" class="sec" data-act="branch" data-id="${e(state.suggest.b.id)}">اختار هالفرع</button>`:''}</p>`:''}`:''}
-   <div class="sc-branch-grid">${shown.map((x,i)=>`<article class="sc-branch-card"><button type="button" class="sc-branch-link" data-act="branch" data-id="${e(x.id)}" ${x.active?'':'disabled'}><div class="sc-branch-cover">${photo(state.base,x.image||c[i%3][0],x.image?x.name:'من أطباق مأكولات الشام')}<img class="sc-branch-logo" src="${e(logo())}" alt=""><span class="sc-branch-status">${!x.active?'قريباً':b?.id===x.id?'فرعك الحالي':'منيو الفرع'}</span></div><div class="sc-branch-info"><div><h3>${e(x.name)}</h3><span>${ic('pin')}${e(x.address||'دمشق وريفها')}</span></div>${ic('arrow')}</div></button></article>`).join('')||'<p class="sc-empty">ما في فروع للعرض.</p>'}</div></section>`;
+   <div class="sc-branch-grid">${shown.map((x,i)=>`<article class="sc-branch-card"><button type="button" class="sc-branch-link" data-act="branch" data-id="${e(x.id)}" ${x.active?'':'disabled'}><div class="sc-branch-cover">${state.featureMode?(x.image?photo(state.base,x.image,'صورة فرع '+x.name):`<span class="sc-placeholder sham-branch-photo-fallback">${ic('pin')}<small>ما في صورة للمكان بعد</small></span>`):photo(state.base,x.image||c[i%3][0],x.image?x.name:'من أطباق مأكولات الشام')}<img class="sc-branch-logo" src="${e(logo())}" alt=""><span class="sc-branch-status">${state.featureMode&&branchStatus(x)?e(branchStatus(x)):!x.active?'قريباً':b?.id===x.id?'فرعك الحالي':'منيو الفرع'}</span></div><div class="sc-branch-info"><div><h3>${e(x.name)}</h3><span>${ic('pin')}${e(x.address||'دمشق وريفها')}</span>${state.featureMode&&x.active&&x.eta_minutes?`<small class="sham-branch-eta">توصيل متوقّع: ${e(x.eta_minutes)} دقيقة</small>`:''}</div>${ic('arrow')}</div></button></article>`).join('')||'<p class="sc-empty">ما في فروع للعرض.</p>'}</div></section>`;
  }
  function categoryRow(){
   return `<div class="sc-cat-list" role="group" aria-label="تصنيفات المنيو">${['الكل',...categories].map((c,i)=>`<button type="button" data-sham="category" data-id="${e(i?c:'')}" aria-pressed="${(active||'الكل')===c}">${i===1?ic('fire'):''}${e(c)}</button>`).join('')}</div>`;
@@ -171,7 +173,7 @@ export function makeCustomer({render,setView}={}){
   return `<div class="sc-review" data-sham-review="${e(o.id)}"><h3>كيف كان طلبك؟</h3><div class="sc-review-grid">${row('food','تقييم الأكل')}${row('speed',o.type==='delivery'?'سرعة التوصيل':'سرعة التجهيز')}</div><p class="sc-review-error" id="review-error-${e(o.id)}" role="alert"></p><button type="button" data-act="review" data-id="${e(o.id)}">أرسل التقييم</button></div>`;
  }
  function orders(){
-  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">من الفرع للباب</p><h1>طلباتي</h1></div></div><div class="sc-orders">${myOrders().map(o=>`<article class="sc-order" id="tracking-${e(o.id)}">${statusCard(o)}<div class="sc-order-detail"><div class="sc-heading"><h3>${e((state.branches||[]).find(b=>b.id===o.branch)?.name||'الفرع')}</h3>${o.at&&state.clockText&&Number.isFinite(new Date(o.at).getTime())?`<small>${e(state.clockText(o.at))}</small>`:''}</div>${(o.lines||[]).map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(l.qty)}${l.note?' · '+e(l.note):''}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cash">نقداً عند الاستلام <strong>${money(o.price)}</strong></p>${o.destination?`<p class="dim">${e(o.destination)}</p>`:''}<button class="sec" type="button" data-act="receipt" data-id="${e(o.id)}">الفاتورة والطباعة</button>${reviewMarkup(o)}</div></article>`).join('')||'<p class="sc-empty">لسّه ما عندك طلبات.</p>'}</div></section>`;
+  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">من الفرع للباب</p><h1>طلباتي</h1></div></div><div class="sc-orders">${myOrders().map(o=>`<article class="sc-order" id="tracking-${e(o.id)}">${statusCard(o)}<div class="sc-order-detail"><div class="sc-heading"><h3>${e((state.branches||[]).find(b=>b.id===o.branch)?.name||'الفرع')}</h3>${o.at&&state.clockText&&Number.isFinite(new Date(o.at).getTime())?`<small>${e(state.clockText(o.at))}</small>`:''}</div>${(o.lines||[]).map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(l.qty)}${l.note?' · '+e(l.note):''}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cash">نقداً عند الاستلام <strong>${money(o.price)}</strong></p>${o.destination?`<p class="dim">${e(o.destination)}</p>`:''}${state.featureMode&&o.order_note?`<p class="notice">ملاحظة الطلب: ${e(o.order_note)}</p>`:''}${state.featureMode&&o.type==='delivery'&&!['done','cancelled','canceled'].includes(o.status)?`<p class="sham-order-eta">${o.eta_at&&Number.isFinite(Date.parse(o.eta_at))?'الوصول المتوقع: '+e(state.clockText(o.eta_at)):'وقت الوصول المتوقع لسه مو محدّد'}</p>`:''}<button class="sec" type="button" data-act="receipt" data-id="${e(o.id)}">الفاتورة والطباعة</button>${reviewMarkup(o)}</div></article>`).join('')||'<p class="sc-empty">لسّه ما عندك طلبات.</p>'}</div></section>`;
  }
  function review(id){
   const values=reviewDrafts.get(String(id));

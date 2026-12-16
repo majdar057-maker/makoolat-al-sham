@@ -1,0 +1,32 @@
+body.sham-cf{--cf-glass:rgba(255,249,245,.75);--cf-line:#8e3b2a25;--cf-text:#702329;--cf-accent:#9e1d29}
+html[data-sham-theme="dark"] body.sham-cf{--cf-glass:rgba(25,18,18,.78);--cf-line:#f1d5ce30;--cf-text:#ffe4dd;--cf-accent:#ff7f8b}
+body.sham-cf-muharram{--cf-glass:rgba(242,236,231,.83);--cf-line:#59383738;--cf-text:#412d2c;--cf-accent:#751b26}
+html[data-sham-theme="dark"] body.sham-cf-muharram{--cf-glass:rgba(20,16,16,.82);--cf-accent:#e27987;--cf-text:#eadad6}
+.sham-cf .sham-cf-actions{display:flex;gap:4px;flex-shrink:0;margin-inline-start:auto;align-items:center}
+.sham-cf .sham-cf-icon{position:relative;display:grid;place-items:center;min-height:44px;width:44px;padding:0;background:var(--cf-glass);color:var(--cf-text);border:1px solid var(--cf-line);border-radius:50%;box-shadow:0 2px 6px #66301913;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .18s ease,background .22s}
+.sham-cf .sham-cf-icon:active{transform:scale(.94)}
+.sham-cf .sham-cf-dot{position:absolute;inset:5px 5px auto auto;width:8px;height:8px;border-radius:50%;background:#df2731;box-shadow:0 0 0 2px #fff}
+@keyframes sham-cf-pulse{50%{box-shadow:0 0 0 2px #fff,0 0 0 6px #df273135}}
+.sham-cf .sham-cf-unread .sham-cf-dot{animation:sham-cf-pulse 1.25s ease-out 3}
+body.sham-cf #app-nav:not([hidden]){background:var(--cf-glass);border-color:var(--cf-line);backdrop-filter:blur(20px) saturate(1.25);-webkit-backdrop-filter:blur(20px) saturate(1.25)}
+body.sham-cf #app-nav button[aria-current=page]{color:var(--cf-accent)}
+body.sham-cf .sc-star-buttons label.lit,body.sham-cf .sc-star-buttons label:hover{color:var(--cf-accent)}
+.sham-cf .sham-cf-list{display:grid;gap:8px;max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+.sham-cf .sham-cf-list article{padding:10px 12px;border:1px solid var(--cf-line);border-radius:12px;background:var(--cf-glass);overflow-wrap:anywhere}
+.sham-cf .sham-cf-list article p{margin:4px 0 0;white-space:pre-wrap}
+.sham-cf .sham-cf-settings{display:grid;gap:10px}
+.sham-cf .sham-cf-intro{background:radial-gradient(ellipse at bottom,#742825 0,#2c1819 45%,#151010 75%);box-sizing:border-box;color:#fff4ea;max-width:min(400px,calc(100vw - 28px));width:100%;text-align:center;overflow:hidden;padding:32px 16px 22px;border:1px solid #db755753;border-radius:26px;box-shadow:0 24px 75px #1806057a}
+.sham-cf .sham-cf-intro::backdrop{background:#1b1111c0;backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px)}
+.sham-cf .sham-cf-intro img{position:relative;display:inline-block;width:110px;aspect-ratio:1.55;object-fit:contain;background:#fff;border-radius:12px;box-shadow:0 9px 40px #d0502d4d}
+.sham-cf .sham-cf-intro h1{position:relative;color:#fff4ea;font-size:clamp(1.7rem,7vw,2.4rem);margin:14px 0 0}
+.sham-cf .sham-cf-intro p{position:relative;color:#f5d6c6;margin:4px 0 16px}
+.sham-cf .sham-cf-intro-buttons{display:flex;gap:8px;justify-content:center;position:relative}
+.sham-cf .sham-cf-intro-buttons button{color:#fff4ea;background:#fff1;border:1px solid #ffe6da45}
+.sham-cf-muharram .sc-banner,.sham-cf-muharram .sham-cf-intro{background:linear-gradient(145deg,#2c2021,#1b1414);box-shadow:none}
+.sham-cf-muharram .sham-cf-embers{display:none}
+.sham-cf .sham-cf-embers{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 29% 68%,#ffb070 0px,transparent 3px),radial-gradient(circle at 73% 80%,#ffc086 0px,transparent 2.5px),radial-gradient(circle at 83% 61%,#e85228 0px,transparent 3px),radial-gradient(circle at 23% 86%,#ff6a3b 0px,transparent 2px);animation:sham-cf-drift 2.7s ease-out both}
+@keyframes sham-cf-drift{from{transform:translateY(12px);opacity:.2}45%{opacity:.9}to{transform:translateY(-28px);opacity:.2}}
+@media(max-width:425px){body.sham-cf>.mast .bar{flex-wrap:wrap;gap:1px 5px}body.sham-cf>.mast .pill{flex-basis:100%;max-width:none;order:4;justify-self:start;margin:0 auto 2px;padding:1px 8px}}
+@media(prefers-reduced-motion:reduce){.sham-cf *, .sham-cf *::before, .sham-cf *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.sham-cf .sham-cf-embers{display:none}}
+/* Replace the existing customer bell only. Keep the existing day/night control. */
+body.sham-cf [data-act="ops-bell"]{display:none!important}

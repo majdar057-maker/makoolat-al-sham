@@ -1,0 +1,26 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>إدارة الفروع التجريبية | مأكولات الشام</title>
+<style>
+:root{color-scheme:dark;font:16px/1.6 system-ui, sans-serif;background:#160e0e;color:#fff4e8}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1070px;margin:auto;padding:20px}header,.panel{padding:22px;border:1px solid #603630;border-radius:20px;background:#231616;margin:0 0 16px}header{background:linear-gradient(125deg,#8b1720,#391514 68%)}h1,h2,p{margin:0 0 10px}.eyebrow{color:#ffb081;font-weight:800}small,.hint{color:#e2c1b7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}label{display:block;font-weight:600;margin:8px 0}input,textarea,select,button{display:block;width:100%;margin-top:5px;border:1px solid #82534b;border-radius:10px;padding:10px;font:inherit;color:inherit;background:#160d0d}button{width:auto;background:#a52326;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:wait}button.secondary{background:#332020}#status{padding:8px 12px;color:#ffe1bc}#preview{max-width:100%;max-height:180px;border-radius:12px;margin:6px 0}a{color:#ffad82}
+</style>
+<main><header><p class="eyebrow">مأكولات الشام • العرض التجريبي</p><h1>إدارة تشغيل الفروع</h1><p>اضبط حالة الفرع، مدة التحضير، العروض وتكاليف الأصناف. لا يغيّر هذا العرض إعدادات التشغيل الحقيقية.</p></header>
+<p id="status" role="status" aria-live="polite"></p>
+<form id="login" class="panel"><h2>دخول الإدارة</h2><label>اسم المستخدم<input name="username" required autocomplete="username" autocapitalize="none" dir="ltr"></label><label>كلمة السر<input name="password" type="password" required autocomplete="current-password"></label><button>دخول</button></form>
+<div id="workspace" hidden>
+<section class="panel"><p id="scope" class="eyebrow"></p><label>اختر الفرع<select id="branch"></select></label></section>
+<div class="grid">
+<form id="display" class="panel"><h2>حالة الفرع ومدة التحضير</h2>
+<label>الحالة<select name="state" required><option value="">اختر الحالة</option><option value="available">متاح</option><option value="busy">مشغول</option><option value="crowded">مزدحم</option><option value="closed">مغلق</option></select></label>
+<label>الوقت التقريبي بالدقائق<input name="eta" type="number" step="1" min="0" max="240" required></label>
+<label>صورة واجهة الفرع (اختياري)<input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></label><label>أو رابط صورة معتمدة<input name="photo" type="url" maxlength="800" dir="ltr" placeholder="https://"></label><label><input name="clearPhoto" type="checkbox"> احذف الصورة الظاهرة لهالفرع</label>
+<p class="hint">ارفع صورة فعلية للمكان (حتى 4 ميغا). الصورة رح تظهر لزوار نسخة العرض، فلا ترفع معلومات خاصة.</p><img id="preview" alt="صورة الفرع الحالية" hidden><button>حفظ حالة الفرع</button></form>
+<form id="finance" class="panel"><h2>تكلفة الصنف والسعر والمخزون</h2>
+<label>الصنف<select name="product" required></select></label>
+<label>تكلفة شراء الوحدة<input name="cost" type="number" step="1" min="0" max="100000000" required></label>
+<label>سعر بيع الوحدة<input name="price" type="number" step="1" min="0" max="100000000" required></label>
+<label>المخزون<input name="stock" type="number" step="1" min="0" max="1000000" required></label>
+<p class="hint">تكلفة الشراء للإدارة فقط. سعر البيع والمخزون يُحفظان للفرع المختار.</p><button>حفظ بيانات الصنف للفرع</button></form>
+<form id="promo" class="panel"><h2>عرض جديد</h2><p class="hint">العروض إشعارات داخل الواجهة، ليست رسائل خارجية.</p>
+<label>الجمهور<select name="audience"><option value="customers">الزبائن</option><option value="cashiers">الكاشير</option><option value="both">الزبائن والكاشير</option></select></label>
+<label>عنوان العرض<input name="title" maxlength="100" required></label><label>محتوى العرض<textarea name="body" rows="3" maxlength="500" required></textarea></label><button>إضافة العرض للواجهة</button></form>
+<form id="assign" class="panel" hidden><h2>تعيين مدير الفرع</h2><p class="hint">للإدارة العامة فقط. يطبّق التعيين على الفرع المختار أعلاه.</p><label>اسم حساب المدير الموجود<input name="username" placeholder="manager-show-…" dir="ltr" autocapitalize="none" required></label><button>تعيين المدير</button></form>
+</div><button id="logout" type="button" class="secondary">تسجيل الخروج</button></div></main><script type="module" src="./manage.js"></script></html>
