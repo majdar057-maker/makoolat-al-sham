@@ -74,7 +74,17 @@ export function addChime() {
  }catch{}
 }
 const asset=(base,file)=>base+'media/'+encodeURIComponent(file);
-const safeAsset=(base,file)=>/^[\w.-]+\.(?:webp|png|jpe?g|avif)$/i.test(file??'')?asset(base,file):'';
+const safeAsset=(base,file)=>{
+ const s=typeof file==='string'?file:'';
+ if(/^[\w.-]+\.(?:webp|png|jpe?g|avif)$/i.test(s))return asset(base,s);
+ try{
+  const u=new URL(s);
+  if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash)return '';
+  if(u.hostname==='majdar057-maker.github.io'&&/^\/makoolat-al-sham\/media\/[\w.%-]+\.(?:webp|png|jpe?g|avif)$/i.test(u.pathname))return u.href;
+  if(u.hostname==='barbjcacuvqsjgckpzol.supabase.co'&&/^\/storage\/v1\/object\/public\/sham-menu-images\/[\w.-]+\.(?:webp|png|jpe?g)$/i.test(u.pathname))return u.href;
+ }catch{}
+ return '';
+};
 const placeholder=(k='bag')=>`<span class="sc-placeholder">${ic(k)}</span>`;
 const photo=(base,f,label)=>safeAsset(base,f)?`<img src="${e(safeAsset(base,f))}" alt="${e(label)}" loading="lazy" decoding="async">`:placeholder();
 

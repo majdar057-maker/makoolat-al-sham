@@ -2,8 +2,12 @@
 // Never put secrets, passwords or service-role credentials in this public file.
 export const showcaseCashierMode = document.body?.dataset.cloud === 'showcase-cashier' && document.body?.dataset.role === 'sales';
 const page=document.body?.dataset;
-const showCustomer=page?.cloud==='showcase-customer'&&page?.role==='customer';
-const showDelivery=page?.cloud==='showcase-delivery'&&page?.role==='delivery';
+const apkTag=typeof navigator!=='undefined'&&navigator.userAgent.includes(' ShamOrderShowcase/1.2');
+const path=typeof location!=='undefined'?location.pathname:'';
+const originalCustomer=apkTag&&/^\/makoolat-al-sham\/(?:index\.html)?$/.test(path);
+const originalDelivery=apkTag&&/^\/makoolat-al-sham\/delivery\/(?:index\.html)?$/.test(path);
+const showCustomer=(page?.cloud==='showcase-customer'||originalCustomer)&&page?.role==='customer';
+const showDelivery=(page?.cloud==='showcase-delivery'||originalDelivery)&&page?.role==='delivery';
 export const showcaseMode=showcaseCashierMode||showCustomer||showDelivery;
 export const branchCashierMode = showcaseCashierMode || (document.body?.dataset.cloud === 'branch-cashier' && document.body?.dataset.role === 'sales');
 export const usernameMode=branchCashierMode||showcaseMode;
