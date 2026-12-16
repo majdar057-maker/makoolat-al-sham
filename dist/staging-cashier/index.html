@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="supabase-url" content="https://barbjcacuvqsjgckpzol.supabase.co">
+<meta name="supabase-publishable-key" content="sb_publishable_1nHwIIetf62I41cnJq6jMg_GeTk8aoi">
+<title>مأكولات الشام | الكاشير</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<style>
+:root{--accent:#a71921;--ink:#221c1b;--bg:#faf5f2;--line:#e7d9d4;font:16px/1.55 system-ui,Arial,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink)}p,h1,h2,h3{margin:0 0 .45rem}
+header{background:#211717;color:#fff;padding:max(14px,env(safe-area-inset-top)) 0 14px}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.wrap{width:min(980px,calc(100% - 28px));margin:auto}main{padding:10px 0 24px}
+.brand{font-size:clamp(1.05rem,3vw,1.8rem);font-weight:900}#net{color:#ffb1a9}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.grid .card{margin:0}label{display:block;font-weight:650;margin-top:8px}input,select{width:100%;margin:4px 0 10px}
+button,input,select,.button{font:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:10px}
+button,.button{min-height:44px;background:var(--accent);color:white;font-weight:750;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.5;cursor:default}.ghost{background:#fff;color:#8f1722}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.spread{justify-content:space-between}
+.small,.dim{font-size:.92rem;color:#6d5550}.money{color:var(--accent);font-weight:900}
+.pill{display:inline-block;background:#fae8e5;color:#8e1321;border-radius:14px;padding:2px 8px;font-size:.85rem}
+#notice{min-height:1.55em;margin:8px 0}#notice.bad{color:#a71921}ol{padding-inline-start:23px}
+#receipt{display:none}
+@page{size:auto;margin:0}
+@media print{
+ html,body{background:white!important;color:black!important;margin:0!important;padding:0!important}
+ body>header,body>main{display:none!important}
+ #receipt{display:block!important;width:80mm;max-width:100%;padding:2mm 3mm;font:12px/1.35 system-ui,Arial,sans-serif;color:black}
+ #receipt h1{font-size:16px}#receipt h2{font-size:14px}
+ #receipt table{width:100%;border-collapse:collapse;table-layout:auto;font-variant-numeric:tabular-nums}
+ #receipt th,#receipt td{padding:1.2mm .7mm;border-bottom:1px solid #999;text-align:start;overflow-wrap:anywhere}
+ #receipt td:first-child{width:48%}
+ #receipt tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand">مأكولات الشام · كاشير ويب تجريبي</span><span id="net" role="status">جارٍ الاتصال…</span></div></header>
+<main class="wrap">
+<p class="dim">اختبار معزول ببيانات وهمية. ما في طلبات فعلية.</p>
+<p id="notice" role="status" aria-live="polite"></p>
+<form id="stageSignIn" class="card" hidden>
+<h1>دخول حساب الاختبار</h1>
+<p class="dim">استخدم بيانات الاختبار المسلّمة لهذا الدور فقط.</p>
+<label for="stageEmail">بريد الاختبار</label><input id="stageEmail" type="email" dir="ltr" autocomplete="username" required>
+<label for="stagePassword">كلمة مرور الاختبار</label><input id="stagePassword" type="password" dir="ltr" autocomplete="current-password" required>
+<button type="submit">دخول</button>
+</form>
+<form id="activation" class="card" hidden>
+<h1>تفعيل الكاشير</h1>
+<p id="activateHint" class="dim">هذا الجهاز يرتبط بفرع واحد. المشرف وحده يستطيع فك الربط من الخادم.</p>
+<label for="branch">الفرع</label><select id="branch" required></select>
+<label for="pin">رمز الفرع (12–16 رقماً)</label><input id="pin" type="password" dir="ltr" inputmode="numeric" autocomplete="off" minlength="12" maxlength="16" required>
+<button id="activate" type="submit">فعّل الجهاز</button>
+</form>
+<section id="dashboard" hidden>
+<div class="card"><div class="row spread"><h1 id="scope"></h1><p class="pill" id="staff"></p></div>
+<div class="row"><button id="refresh" type="button" class="ghost">تحديث</button>
+<button id="beep" type="button" class="ghost" hidden>تفعيل صوت الطلبات</button>
+<button id="pause" type="button" class="ghost">اقفل العرض</button></div>
+<p class="dim" id="scopeHint"></p></div>
+<h2>الطلبات النشطة</h2><div id="activeOrders" class="grid"></div>
+<h2>آخر الطلبات المُنجزة</h2><div id="doneOrders" class="grid"></div>
+</section>
+</main>
+<div id="receipt" dir="rtl" aria-hidden="true"></div>
+<script>
+'use strict';
+window.addEventListener('DOMContentLoaded',()=>{
+const role='cashier', cashier=role==='cashier';
+const $=id=>document.getElementById(id);
+const cfg=name=>document.querySelector('meta[name="'+name+'"]').content;
+const url=cfg('supabase-url'), key=cfg('supabase-publishable-key');
+const node=(tag,text,klass)=>{
+  const e=document.createElement(tag);
+  if(text!==undefined)e.textContent=String(text); if(klass)e.className=klass; return e;
+};
+const click=(text,fn,klass='ghost')=>{
+  const e=node('button',text,klass);e.type='button';e.onclick=fn;return e;
+};
+const currency=new Intl.NumberFormat('en');
+const money=n=>currency.format(Number(n))+' ل.س';
+const date=new Intl.DateTimeFormat('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'});
+const labels={new:'وصل الطلب',accepted:'قيد التحضير',ready:'جاهز',assigned:'مع مندوب',done:'تم التسليم'};
+const orderCols='id,branch_id,customer_name,customer_phone,customer_address,lat,lng,kind,status,items,total,driver_name,created_at';
+let scope=null, branchNames=new Map(), latest=new Map(), mergedRows=[];
+let live=false, netOK=false, paused=false, loaded=false, audio=null, audioEnabled=false;
+let channel=null, seq=0, timer=null, reading=false, pending=false, renderingHash='';
+const busyOrders=new Set();
+function notice(text,bad=false){$('notice').textContent=text;$('notice').classList.toggle('bad',bad);}
+function network(){
+ $('net').textContent=!navigator.onLine?'غير متصل':live?'متزامن لحظياً':netOK?'متصل • تحديث احتياطي':'جارٍ التحقق من الاتصال…';
+}
+if(!window.supabase||!/^https?:\/\//.test(url)||!key||key.startsWith('__')){
+ $('net').textContent='غير جاهز';$('activate').disabled=true;
+ notice('إعداد اتصال Supabase غير مكتمل، أو مكتبة الاتصال ما تحمّلت.',true);return;
+}
+const db=window.supabase.createClient(url,key,{auth:{
+ storageKey:'sham-stg-staff-auth-v2-'+role,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false
+}});
+function normalizePin(value){return value.trim().replace(/[٠-٩۰-۹]/g,c=>{
+ const n=c.charCodeAt(0);return String(n>=0x6f0?n-0x6f0:n-0x660);
+});}
+function tone(){
+ if(!audioEnabled||!audio||audio.state!=='running')return;
+ try {
+  const osc=audio.createOscillator(), gain=audio.createGain(), now=audio.currentTime;
+  osc.frequency.setValueAtTime(640,now);osc.frequency.setValueAtTime(880,now+.13);
+  gain.gain.setValueAtTime(.13,now);gain.gain.exponentialRampToValueAtTime(.001,now+.34);
+  osc.connect(gain);gain.connect(audio.destination);osc.start(now);osc.stop(now+.36);
+ }catch(_){}
+}
+$('beep').onclick=async()=>{
+ if(!cashier)return;
+ try {
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw Error('audio not supported');
+  audio ||= new AC(); await audio.resume();audioEnabled=true;tone();
+  $('beep').textContent='صوت الطلبات مفعّل';
+ }catch(_){notice('ما قدرنا نفعّل الصوت. تأكد إن المتصفح يسمح بالصوت.',true);}
+};
+function resetRows(){
+ latest=new Map();mergedRows=[];loaded=false;renderingHash='';
+ $('activeOrders').replaceChildren();$('doneOrders').replaceChildren();$('receipt').replaceChildren();
+}
+async function stopChannel(){
+ const old=channel;channel=null;live=false;network();
+ if(old)await db.removeChannel(old);
+}
+function showActivate(text){
+ seq+=1;scope=null;resetRows();stopChannel().catch(()=>{});
+ $('dashboard').hidden=true;$('activation').hidden=false;
+ if(text)notice(text,true);
+}
+async function staffSession(){
+ const r=await db.rpc('sham_stg_staff_session');
+ if(r.error)throw r.error;
+ return r.data && r.data.role===role && typeof r.data.branch_id==='string' ? r.data : null;
+}
+async function getIdentity(){
+ const r=await db.auth.getSession();
+ if(r.data?.session)return true;
+ throw Error('NO_SESSION');
+}
+async function loadBranches(){
+ const r=await db.from('sham_stg_branches').select('id,name').order('name');
+ if(r.error)throw r.error;
+ branchNames=new Map((r.data||[]).map(b=>[b.id,b.name]));
+ const current=$('branch').value;
+ $('branch').replaceChildren(new Option('اختر الفرع',''),
+  ...Array.from(branchNames,([id,name])=>new Option(name,id)));
+ if(branchNames.has(current))$('branch').value=current;
+}
+function subscribe(branch){
+ stopChannel().catch(()=>{});
+ const next=db.channel('sham-'+role+'-'+branch)
+  .on('postgres_changes',{event:'*',schema:'public',table:'sham_stg_real_orders',filter:'branch_id=eq.'+branch},queue);
+ channel=next;
+ next.subscribe(state=>{
+  if(channel!==next)return;
+  live=state==='SUBSCRIBED';network();if(live)queue();
+ });
+}
+function openScope(s){
+ if(paused)return;
+ seq+=1;resetRows();scope=s;
+ $('activation').hidden=true;$('dashboard').hidden=false;
+ $('scope').textContent=branchNames.get(s.branch_id)||s.branch_id;
+ $('staff').textContent=s.staff_name||'';
+ $('scopeHint').textContent=cashier?'قبول الطلب وتحضيره وطباعة فاتورة 80 مم.':'طلبات التوصيل الجاهزة أو المسندة لهذا الجهاز.';
+ $('beep').hidden=!cashier;
+ subscribe(s.branch_id);queue();
+}
+$('activation').onsubmit=async e=>{
+ e.preventDefault();
+ const pin=normalizePin($('pin').value), branch=$('branch').value;
+ $('pin').value='';
+ if(!branch||!/^[0-9]{12,16}$/.test(pin)){notice('اختار الفرع وأدخل 12 إلى 16 رقماً.',true);return;}
+ $('activate').disabled=true;notice('جارٍ التحقق من الرمز…');paused=false;
+ try{
+  await getIdentity();
+  const r=await db.rpc('sham_stg_activate_staff',{p_branch:branch,p_role:role,p_pin:pin});
+  if(r.error||!r.data){notice('التفعيل مرفوض: تحقّق من الرمز والفرع، أو اطلب من المشرف مراجعة قفل الجهاز.',true);return;}
+  const s=await staffSession();
+  if(!s){notice('ما في صلاحية لهذا الفرع.',true);return;}
+  openScope(s);notice('تم تفعيل الجهاز.');
+ }catch(_){notice('ما قدرنا نتحقّق من التفعيل. تأكد من الإنترنت.',true);}
+ finally{$('activate').disabled=false;}
+};
+$('pause').onclick=()=>{
+ paused=true;showActivate();notice('تم قفل العرض. ربط الجهاز بالفرع ما تغيّر.');
+};
+$('refresh').onclick=()=>queue();
+function queue(){clearTimeout(timer);timer=setTimeout(refresh,120);}
+function activeStatus(){return cashier?['new','accepted','ready','assigned']:['ready','assigned'];}
+async function refresh(){
+ if(paused||!scope||!navigator.onLine||document.hidden){network();return;}
+ if(reading){pending=true;return;}reading=true;
+ const stamp=seq, branch=scope.branch_id;
+ try{
+  const verified=await staffSession();
+  if(stamp!==seq)return;
+  if(!verified||verified.branch_id!==branch){showActivate('انتهت صلاحية الجهاز. راجع المشرف.');return;}
+  const list=db.from('sham_stg_real_orders').select(orderCols).eq('branch_id',branch);
+  const a=list.in('status',activeStatus()).order('created_at',{ascending:true}).limit(150);
+  const d=db.from('sham_stg_real_orders').select(orderCols).eq('branch_id',branch).eq('status','done')
+    .order('created_at',{ascending:false}).limit(24);
+  if(!cashier){a.eq('kind','delivery');d.eq('kind','delivery');}
+  const [active,done]=await Promise.all([a,d]);
+  if(stamp!==seq)return;
+  if(active.error||done.error)throw active.error||done.error;
+  netOK=true;network();
+  const rows=[...(active.data||[]),...(done.data||[])].filter(x=>x.branch_id===branch&&
+   (cashier||x.kind==='delivery'));
+  if(cashier&&loaded&&rows.some(x=>x.status==='new'&&!latest.has(x.id)))tone();
+  latest=new Map(rows.map(x=>[x.id,x.status]));loaded=true;
+  const fp=JSON.stringify(rows);
+  mergedRows=rows;
+  if(renderingHash!==fp){renderingHash=fp;render();}
+ }catch(_){
+  if(stamp!==seq)return;netOK=false;network();resetRows();
+  notice('تعذّر تحديث الطلبات. رح نحاول تلقائياً، وما في عمليات أوفلاين.',true);
+ }finally{reading=false;if(pending){pending=false;queue();}}
+}
+function nextFor(o){
+ if(cashier){if(o.status==='new')return ['accepted','قبول الطلب'];
+  if(o.status==='accepted')return ['ready','جاهز'];
+  if(o.status==='ready'&&o.kind==='pickup')return ['done','سلّمت الطلب'];}
+ if(!cashier){if(o.status==='ready')return ['assigned','استلام الطلب'];
+  if(o.status==='assigned')return ['done','تأكيد التسليم'];}
+ return null;
+}
+function contact(o){
+ const box=node('div',undefined,'row');
+ if(/^\+?[0-9]{8,15}$/.test(o.customer_phone||'')){
+  const call=node('a','اتصل بالزبون','button ghost');call.href='tel:'+o.customer_phone;box.append(call);
+ }
+ if(o.lat!==null&&o.lng!==null&&Number.isFinite(o.lat)&&Number.isFinite(o.lng)
+   &&Math.abs(o.lat)<=90&&Math.abs(o.lng)<=180){
+  const map=node('a','افتح الموقع على خرائط Google','button ghost');
+  map.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.lat+','+o.lng);
+  map.target='_blank';map.rel='noopener noreferrer';box.append(map);
+ }
+ return box;
+}
+function appendItems(target,o){
+ const rows=Array.isArray(o.items)?o.items:[];
+ const ol=node('ol');
+ for(const l of rows){
+  const li=node('li',l.name+' × '+l.qty+' · '+money(l.unit_price));
+  if(l.note)li.append(node('p','ملاحظة: '+l.note,'dim'));
+  ol.append(li);
+ }
+ target.append(ol);
+}
+function card(o){
+ const a=node('article',undefined,'card');
+ a.append(node('h3','طلب #'+String(o.id).slice(0,8).toUpperCase()),
+  node('p',labels[o.status]||'قيد التحقق','pill'),
+  node('p',o.kind==='delivery'?'توصيل':'استلام من الفرع','dim'),
+  node('p','الزبون: '+o.customer_name));
+ if(o.kind==='delivery'&&o.customer_address)a.append(node('p','العنوان: '+o.customer_address));
+ if(!cashier&&o.customer_phone)a.append(node('p','رقم الزبون: '+o.customer_phone));
+ if(!cashier&&o.status!=='done')a.append(contact(o));
+ if(o.driver_name)a.append(node('p','المندوب: '+o.driver_name));
+ appendItems(a,o);a.append(node('p','الإجمالي: '+money(o.total),'money'));
+ const buttons=node('div',undefined,'row'), next=nextFor(o);
+ if(cashier)buttons.append(click('طباعة للمعلم',()=>print(o)));
+ if(next){const b=click(next[1],()=>advance(o,next[0]),'');b.disabled=busyOrders.has(o.id);buttons.append(b);}
+ a.append(buttons);return a;
+}
+function render(){
+ const active=mergedRows.filter(o=>o.status!=='done');
+ const done=mergedRows.filter(o=>o.status==='done');
+ $('activeOrders').replaceChildren(...(active.length?active.map(card):[node('p','ما في طلبات نشطة.','dim')]));
+ $('doneOrders').replaceChildren(...(done.length?done.map(card):[node('p','ما في طلبات منجزة.','dim')]));
+}
+async function advance(o,status){
+ if(!scope||o.branch_id!==scope.branch_id||busyOrders.has(o.id)||!navigator.onLine)return;
+ const stamp=seq;
+ busyOrders.add(o.id);render();
+ try{
+  const r=await db.rpc('sham_stg_advance_order',{p_id:o.id,p_status:status});
+  if(stamp!==seq)return;
+  if(r.error||r.data!==status){notice('الحالة ما تغيّرت. قد يكون جهاز آخر سبقك أو انتهت الصلاحية.',true);return;}
+  notice('تم تحديث حالة الطلب.');
+ }catch(_){if(stamp===seq)notice('ما وصل تأكيد الخادم. حدّث قائمة الطلبات.',true);}
+ finally{busyOrders.delete(o.id);if(stamp===seq){render();queue();}}
+}
+function print(o){
+ if(!cashier||!scope||o.branch_id!==scope.branch_id||!mergedRows.some(x=>x.id===o.id))return;
+ const view=$('receipt');view.replaceChildren(node('h1','مأكولات الشام'),node('h2','فاتورة المطبخ'),
+  node('p',(branchNames.get(o.branch_id)||o.branch_id)+' • طلب #'+String(o.id).slice(0,8).toUpperCase()),
+  node('p',o.kind==='delivery'?'توصيل':'استلام من الفرع'));
+ const dt=new Date(o.created_at);if(!Number.isNaN(dt.getTime()))view.append(node('p',date.format(dt)));
+ const table=node('table'), head=node('thead'), tr=node('tr');
+ for(const title of ['الصنف','العدد','الوحدة','الإجمالي'])tr.append(node('th',title));
+ head.append(tr);table.append(head);
+ const body=node('tbody');
+ for(const l of Array.isArray(o.items)?o.items:[]){
+  const r=node('tr');
+  for(const name of [l.name,l.qty,money(l.unit_price),money(Number(l.unit_price)*Number(l.qty))])r.append(node('td',name));
+  body.append(r);
+  if(l.note){const n=node('tr'), cell=node('td','ملاحظة: '+l.note);cell.colSpan=4;n.append(cell);body.append(n);}
+ }
+ table.append(body);view.append(table,node('strong','الإجمالي النهائي: '+money(o.total)));
+ if(typeof window.print==='function')window.print();
+}
+window.addEventListener('afterprint',()=>$('receipt').replaceChildren());
+window.addEventListener('online',()=>{network();queue();});
+window.addEventListener('offline',()=>{network();resetRows();notice('لا يوجد اتصال. الطلبات المخزّنة مؤقتاً مخفية.',true);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
+setInterval(queue,15000);
+async function stageStart(){
+ try{
+  await getIdentity();await loadBranches();
+  $('stageSignIn').hidden=true;$('activation').hidden=false;
+  const s=await staffSession();netOK=true;network();if(s)openScope(s);
+ }catch(_){$('stageSignIn').hidden=false;$('activation').hidden=true;notice('أدخل حساب الاختبار الخاص بهذا الدور.',true);}
+}
+$('stageSignIn').onsubmit=async e=>{
+ e.preventDefault();const button=$('stageSignIn').querySelector('button');button.disabled=true;
+ try{
+  const result=await db.auth.signInWithPassword({email:$('stageEmail').value.trim(),password:$('stagePassword').value});
+  $('stagePassword').value='';
+  if(result.error||!result.data?.session)throw result.error||Error('NO_SESSION');
+  notice('');await stageStart();
+ }catch(_){notice('دخول الاختبار ما تم. راجع الحساب والاتصال.',true);}
+ finally{button.disabled=false;}
+};
+stageStart();
+});
+</script>
+</body></html>
