@@ -1,0 +1,47 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src https://barbjcacuvqsjgckpzol.supabase.co; base-uri 'none'; form-action 'none'"><title>مأكولات الشام | طلبات التطبيق التجريبية</title>
+<style>html{background:#191313;color:#fff4ed;font:17px/1.6 system-ui,sans-serif}body{max-width:780px;padding:22px;margin:auto}header{background:#97232c;border-radius:20px;padding:17px 22px;margin-bottom:18px}h1{margin:.2em 0;line-height:1.2}p{margin:.55em 0}article{background:#282020;border:1px solid #553735;border-radius:16px;margin:12px 0;padding:16px}article h2{margin:0;font-size:1.05rem}small{color:#ffd4ca}button{font:inherit;border:0;border-radius:10px;padding:8px 14px;background:#ae202a;color:#fff;font-weight:bold;cursor:pointer}button:disabled{opacity:.55}select{font:inherit;background:#211818;color:#fff;border:1px solid #7e4f4f;padding:8px;border-radius:8px}#msg{min-height:1.5em;color:#ffbaaf}ul{padding-inline-start:24px}bdi{font-variant-numeric:tabular-nums}</style>
+<header><small>مأكولات الشام • طلبات للتدريب فقط</small><h1 id="title">طلبات التطبيق</h1><p>هون بتظهر الطلبات من نسخة التطبيق المرتبطة. ما في طلبات فعلية أو بيانات زبائن.</p></header>
+<label>الفرع <select id="branch"><option value="">كل الفروع</option></select></label><p id="msg" role="status" aria-live="polite"></p><main id="orders"></main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let key='',role='',active=false,rows=[],branchMap={},products={},catalogOkay=false;
+try{
+ const params=new URLSearchParams(location.hash.slice(1)); const r=params.has('cashier')?'cashier':params.has('delivery')?'delivery':'';
+ const k=params.get(r);
+ if(r&&/^[A-Za-z0-9_-]{43}$/.test(k)){key=k;role=r;sessionStorage.setItem('sham-app-role',r);sessionStorage.setItem('sham-app-code',k);history.replaceState(null,'',location.pathname);}
+ else {key=sessionStorage.getItem('sham-app-code')||'';role=sessionStorage.getItem('sham-app-role')||'';}
+}catch{}
+if(key){$('title').textContent=role==='delivery'?'توصيل · طلبات التطبيق':'الكاشير · طلبات التطبيق';}
+const title={new:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز',assigned:'بالطريق',done:'تم التسليم'};
+const names={accepted:'قبول الطلب',ready:'جاهز للتسليم',assigned:'استلمت الطلب',done:'تم التسليم'};
+const num=new Intl.NumberFormat('en');
+const make=(tag,txt)=>{const a=document.createElement(tag);a.textContent=txt;return a;};
+async function rpc(op,p={}){
+ const response=await fetch('https://barbjcacuvqsjgckpzol.supabase.co/rest/v1/rpc/sham_import_demo_exchange_v1',{method:'POST',headers:{apikey:'sb_publishable_1nHwIIetf62I41cnJq6jMg_GeTk8aoi','Content-Type':'application/json'},body:JSON.stringify({p_op:op,p_code:key,p}),signal:AbortSignal.timeout(12000),cache:'no-store'});
+ if(!response.ok)throw Error(response.status===401||response.status===403?'الرابط غير صالح أو انتهت صلاحيته.':'تعذّر الاتصال، جرّب بعد شوي.');
+ return response.json();
+}
+function render(){
+ const first=$('branch').value;
+ const all=new Set([...Object.keys(branchMap),...rows.map(o=>o.branch)]);
+ if(all.size!==$('branch').options.length-1){$('branch').replaceChildren(new Option('كل الفروع',''),...[...all].map(id=>new Option(branchMap[id]||id,id)));$('branch').value=all.has(first)?first:'';}
+ const visible=rows.filter(o=>!first||o.branch===first), main=$('orders');main.replaceChildren();
+ if(!visible.length){main.append(make('p','ما في طلبات ضمن هالفرع بعد.'));return;}
+ for(const o of visible){
+  const card=make('article','');const short=o.id.slice(0,8).toUpperCase();
+  card.append(make('h2','طلب #'+short+' · '+(branchMap[o.branch]||o.branch)),make('small',title[o.status]+' · '+(o.kind==='delivery'?'توصيل':'استلام من الفرع')));
+  const ul=make('ul','');
+  for(const l of o.items)ul.append(make('li',(products[l.id]||l.id)+' × '+num.format(l.qty)+' · '+num.format(l.unit)+' ل.س للوحدة'));
+  card.append(ul,make('p','الإجمالي: '+num.format(o.total)+' ل.س'));
+  const next=role==='delivery'?(o.status==='ready'?'assigned':o.status==='assigned'?'done':''):(o.status==='new'?'accepted':o.status==='accepted'?'ready':o.status==='ready'&&o.kind==='pickup'?'done':'');
+  if(next){const b=make('button',names[next]);b.type='button';b.onclick=async()=>{if(active)return;active=true;b.disabled=true;try{await rpc('advance',{id:o.id,status:next});rows=await rpc('list');render();$('msg').textContent='تم تحديث الحالة.';}catch(e){$('msg').textContent=e.message;b.disabled=false;}finally{active=false;}};card.append(b);}
+  main.append(card);
+ }
+}
+async function refresh(){if(active||!key)return;active=true;try{const next=await rpc('list');if(JSON.stringify(next)!==JSON.stringify(rows)||!$('orders').firstChild){rows=next;render();}$('msg').textContent='متصل · يتحدّث تلقائياً';}catch(e){$('msg').textContent=e.message||'تعذّر الاتصال';}finally{active=false;}}
+$('branch').onchange=render;
+if(key){
+ import('../data.js').then(m=>{branchMap=Object.fromEntries(m.BRANCHES.map(b=>[b.id,b.name]));products=Object.fromEntries(m.PRODUCTS.map(p=>[p.id,p.name]));render();}).catch(()=>{});
+ refresh();setInterval(()=>{if(!document.hidden)refresh();},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+}else{$('msg').textContent='افتح الرابط الخاص بالكاشير أو التوصيل لتفعيل العرض المرتبط.';$('branch').disabled=true;}
+</script></html>
