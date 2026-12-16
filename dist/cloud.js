@@ -1,8 +1,9 @@
 // Set only the NEW project URL and publishable key after its isolated deployment.
 // Never put secrets, passwords or service-role credentials in this public file.
-export const branchCashierMode = document.body?.dataset.cloud === 'branch-cashier' && document.body?.dataset.role === 'sales';
+export const showcaseCashierMode = document.body?.dataset.cloud === 'showcase-cashier' && document.body?.dataset.role === 'sales';
+export const branchCashierMode = showcaseCashierMode || (document.body?.dataset.cloud === 'branch-cashier' && document.body?.dataset.role === 'sales');
 const config=Object.freeze(branchCashierMode ? {url:'https://barbjcacuvqsjgckpzol.supabase.co',key:'sb_publishable_1nHwIIetf62I41cnJq6jMg_GeTk8aoi'} : {url:'',key:''});
-const SESSION_KEY=branchCashierMode?'sham-branch-cashier-session-v1':'sham-separate-cloud-session-1';
+const SESSION_KEY=showcaseCashierMode?'sham-showcase-cashier-session-v1':branchCashierMode?'sham-branch-cashier-session-v1':'sham-separate-cloud-session-1';
 const has=Boolean(config.url&&config.key);
 let session=null, refreshWork=null;
 try{ if(has) session=JSON.parse(localStorage.getItem(SESSION_KEY)||'null'); }catch{}
@@ -32,8 +33,9 @@ export function signIn(identifier,password){
  return auth('token?grant_type=password',{email,password});
 }
 export async function signOut(){const local=session?.access_token;persist(null);if(local)await raw('/auth/v1/logout?scope=local',{method:'POST',token:local}).catch(()=>{})}
-export async function query(path,priv=false){if(!has)return null;return raw('/rest/v1/'+path,{token:priv?await authorized():undefined})}
-export async function rpc(name,body){if(!has)throw new Error('المشروع السحابي غير مربوط بعد.');return raw('/rest/v1/rpc/'+name,{method:'POST',body,token:await authorized()})}
+const endpoint = name => showcaseCashierMode ? name.replace(/^sham_/, 'sham_show_') : name;
+export async function query(path,priv=false){if(!has)return null;return raw('/rest/v1/'+endpoint(path),{token:priv?await authorized():undefined})}
+export async function rpc(name,body){if(!has)throw new Error('المشروع السحابي غير مربوط بعد.');return raw('/rest/v1/rpc/'+endpoint(name),{method:'POST',body,token:await authorized()})}
 export async function loadBranches(){return query('sham_branches?select=id,name,address,active,lat,lon,delivery_fee&order=name')}
 export async function getOperations(isStaff){
  const requests=[query('sham_orders?select=*&order=at.asc',true),query('sham_reviews?select=order_id,food,speed,at',true),query('sham_order_events?select=order_id,kind,reason,at&order=at.asc',true)];
