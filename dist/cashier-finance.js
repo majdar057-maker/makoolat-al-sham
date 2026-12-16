@@ -32,7 +32,7 @@ export function initCashierFinance({net,base}={}){
  const id='sham-cashier-finance';
  let key='',branch='',date=isoDay(),lastDay=date,scope=0,report=Object.create(null),promos=null,seenPromos=new Set(),promoError=false,reportError=false,reportFlight=null,promoFlight=null,reportTime=0,promoTime=0,lastSig='';
  let pane,reportBody,promoBody,dateInput;
- const target=()=>document.querySelector('#app [data-act="cloud-logout"]');
+ const target=()=>document.querySelector('#app [data-act="cloud-logout"], #app [data-guest-finance-anchor]');
  const valid=()=>Boolean(key&&pane?.isConnected&&net?.who?.()&&key===net.who()+'\n'+branch);
  const status=(txt)=>tag('p',txt,{class:'sham-fin-status',role:'status'});
  function mount(logout){
