@@ -195,7 +195,7 @@ function invite(){const url=new URL(base,location.href);url.searchParams.set('re
 function locate(){suggest=null;gpsMsg='عم نطلب إذن الموقع…';render();if(!navigator.geolocation){gpsMsg='ما توفر الموقع. اختار من كل الفروع.';render();return}navigator.geolocation.getCurrentPosition(p=>{loc={lat:p.coords.latitude,lon:p.coords.longitude};suggest=nearest(branches,loc);gpsMsg=suggest?`الأقرب بين الفروع ذات الإحداثيات المعتمدة: ${suggest.b.name} (${suggest.km.toFixed(1)} كم بخط مباشر)`:'وصل موقعك، بس إحداثيات الفروع لسه مو معتمدة. القائمة كاملة من دون اقتراح.';render()},()=>{loc=null;suggest=null;gpsMsg='الموقع مطفّى أو الإذن مرفوض. اختار من قائمة الفروع.';render()},{timeout:6500,maximumAge:0,enableHighAccuracy:false})}
 function render(){
  const context={view,db,branch,branches,cart,carts,profile,base,loc,suggest,gpsMsg,clockText};
- app.innerHTML=net.cloudEnabled()&&role!=='customer'&&!staffAccount?'<section class="section"><h1>دخول موظفي مأكولات الشام</h1><p class="notice">الدخول بحساب مخوّل لحماية طلبات الزبائن.</p><button data-act="cloud-login">سجّل دخول</button></section>':role==='customer'?refreshed.render(context):enhanceStaff(dash(),staffContext());
+ app.innerHTML=net.cloudEnabled()&&role!=='customer'&&!staffAccount?'<section class="section"><h1>دخول موظفي مأكولات الشام</h1><p class="notice">الدخول بحساب الفرع عبر الإنترنت لحماية طلبات الزبائن.</p><button data-act="cloud-login">سجّل دخول</button></section>':role==='customer'?refreshed.render(context):enhanceStaff(dash(),staffContext());
  if(role==='customer')refreshed.afterRender();navRender();chrome.feed(invoicesForMe(),branches);chrome.toolbar(branch);
  if(net.cloudEnabled()&&role!=='admin'&&role!=='customer'&&!staffAccount)$('#app-nav').hidden=true;
  if(net.cloudEnabled()&&remoteError)app.insertAdjacentHTML('afterbegin','<p class="notice" role="status">'+esc(remoteError)+'</p>');
@@ -234,16 +234,17 @@ window.addEventListener('storage',e=>{if(!net.cloudEnabled()&&e.key===store){db=
 $('#brand-img').src=base+'media/brand.jpg';$('#open-cart').onclick=basket;if($('#cartbar-open'))$('#cartbar-open').onclick=basket;
 try{latest=localStorage.getItem('sham-last-order')}catch{}
 if(role!=='customer')branch=staffBranch(staffContext());
-if(net.cloudEnabled()){db={...seed(branches),orders:[]};if(net.who())profile=net.who();}
+if(net.cloudEnabled()){db={...seed(branches),orders:[]};if(net.branchCashierMode){branches=[];branch='';Object.assign(db,{products:[],prices:{},stock:{},drivers:[]});}if(net.who())profile=net.who();}
 render();
-function loginBox(){if(!net.cloudEnabled())return;pop('<h2 id="modal-heading">دخول الحساب</h2><form id="cloud-login-form"><label class="field">البريد<input class="ctrl" type="email" name="email" autocomplete="username" required></label><label class="field">كلمة السر<input class="ctrl" type="password" name="password" autocomplete="current-password" required></label><button>دخول</button><p role="status"></p></form>')}
-async function doLogin(form){const data=new FormData(form),msg=form.querySelector('p');try{await net.signIn(data.get('email'),data.get('password'));profile=net.who();await refreshCloud();if(role!=='customer'&&!staffAccount){msg.textContent='هذا الحساب مو مخوّل لهالواجهة.';return}modal.close();render()}catch(e){msg.textContent=e.message}}
+function loginBox(){if(!net.cloudEnabled())return;const user=net.branchCashierMode?'<label class="field">اسم المستخدم<input dir="ltr" class="ctrl" spellcheck="false" autocapitalize="none" inputmode="text" type="text" name="email" autocomplete="username" maxlength="45" required></label>':'<label class="field">البريد<input class="ctrl" type="email" name="email" autocomplete="username" required></label>';pop('<h2 id="modal-heading">دخول الحساب</h2><form id="cloud-login-form">'+user+'<label class="field">كلمة السر<input class="ctrl" type="password" name="password" autocomplete="current-password" required></label><button>دخول</button><p role="status"></p></form>')}
+async function doLogin(form){const data=new FormData(form),msg=form.querySelector('p');try{await net.signIn(data.get('email'),data.get('password'));profile=net.who();await refreshCloud();if(role!=='customer'&&!staffAccount){await net.signOut();db.orders=[];profile=readProfile();msg.textContent='هذا الحساب مو مخوّل لهالواجهة.';return}modal.close();render()}catch(e){msg.textContent=e.message}}
 async function refreshCloud(){
  if(!net.cloudEnabled())return;
  try{
+  if(net.branchCashierMode&&!navigator.onLine){remoteError='انقطع الاتصال: الطلبات المعروضة غير محدّثة.';return;}
   const [remote,catalog]=await Promise.all([net.loadBranches(),net.getCatalog()]);
-  if(remote?.length)branches=remote;
-  if(catalog[0]?.length){db.products=catalog[0].map(p=>({...p,group:p.id,units:1}));db.prices={};db.stock={};for(const r of catalog[1]||[]){(db.prices[r.branch]??={})[r.product]=r.price;(db.stock[r.branch]??={})[r.product]=r.stock;}}
+  if(net.branchCashierMode||remote?.length)branches=remote||[];
+  if(net.branchCashierMode||catalog[0]?.length){db.products=(catalog[0]||[]).map(p=>({...p,group:p.id,units:1}));db.prices={};db.stock={};for(const r of catalog[1]||[]){(db.prices[r.branch]??={})[r.product]=r.price;(db.stock[r.branch]??={})[r.product]=r.stock;}}
   if(net.who()){const data=await net.getOperations(role!=='customer');const expected=role;staffAccount=data.staff.find(x=>x.user_id===net.who()&&x.role===expected)||null;
   if(role!=='customer'&&staffAccount?.branch)branch=staffAccount.branch;
   db.orders=data.orders;db.drivers=data.staff.filter(x=>x.role==='delivery').map(x=>({id:x.user_id,branch:x.branch,name:x.display_name,available:x.available}));}
@@ -251,6 +252,7 @@ async function refreshCloud(){
  }catch(e){remoteError='تعذّر تحديث بيانات المشروع السحابي. '+e.message;}
 }
 if(net.cloudEnabled()){
+ if(net.branchCashierMode){window.addEventListener('offline',()=>{remoteError='انقطع الاتصال: الطلبات المعروضة غير محدّثة.';render()});window.addEventListener('online',()=>refreshCloud().then(render));}
  refreshCloud().then(render);
  setInterval(async()=>{if(net.who()&&!document.hidden&&!modal.open){await refreshCloud();if(!app.contains(document.activeElement)||document.activeElement?.tagName==='BUTTON')render()}},4500);
 }

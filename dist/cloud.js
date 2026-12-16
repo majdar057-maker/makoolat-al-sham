@@ -1,7 +1,8 @@
 // Set only the NEW project URL and publishable key after its isolated deployment.
 // Never put secrets, passwords or service-role credentials in this public file.
-const config=Object.freeze({url:'',key:''});
-const SESSION_KEY='sham-separate-cloud-session-1';
+export const branchCashierMode = document.body?.dataset.cloud === 'branch-cashier' && document.body?.dataset.role === 'sales';
+const config=Object.freeze(branchCashierMode ? {url:'https://barbjcacuvqsjgckpzol.supabase.co',key:'sb_publishable_1nHwIIetf62I41cnJq6jMg_GeTk8aoi'} : {url:'',key:''});
+const SESSION_KEY=branchCashierMode?'sham-branch-cashier-session-v1':'sham-separate-cloud-session-1';
 const has=Boolean(config.url&&config.key);
 let session=null, refreshWork=null;
 try{ if(has) session=JSON.parse(localStorage.getItem(SESSION_KEY)||'null'); }catch{}
@@ -21,7 +22,15 @@ async function authorized(){
  if(!refreshWork) refreshWork=auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(s=>s.access_token).catch(e=>{if(e.status===400||e.status===401)persist(null);throw e}).finally(()=>{refreshWork=null});
  return refreshWork
 }
-export function signIn(email,password){return auth('token?grant_type=password',{email,password})}
+export function signIn(identifier,password){
+ let email=String(identifier||'').trim();
+ if(branchCashierMode){
+  const username=email.toLowerCase();
+  if(!/^cash-[a-z0-9][a-z0-9-]{1,39}$/.test(username))throw new Error('اكتب اسم مستخدم الكاشير المخصص للفرع.');
+  email=username+'@sham-accounts.example.invalid';
+ }
+ return auth('token?grant_type=password',{email,password});
+}
 export async function signOut(){const local=session?.access_token;persist(null);if(local)await raw('/auth/v1/logout?scope=local',{method:'POST',token:local}).catch(()=>{})}
 export async function query(path,priv=false){if(!has)return null;return raw('/rest/v1/'+path,{token:priv?await authorized():undefined})}
 export async function rpc(name,body){if(!has)throw new Error('المشروع السحابي غير مربوط بعد.');return raw('/rest/v1/rpc/'+name,{method:'POST',body,token:await authorized()})}
