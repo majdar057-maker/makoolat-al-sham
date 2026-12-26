@@ -1,5 +1,5 @@
 import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
-import {makeCustomer,addChime} from './customer-refresh.js';
+import {makeCustomer,addChime} from './customer-refresh.js?v=photos4';
 import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting} from './staff-refresh.js';
 import * as net from './cloud.js';
 import { roomEnabled,startRoom,saveRoom,roomSuffix } from './presentation-room.js?v=room2';

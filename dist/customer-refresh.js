@@ -87,8 +87,23 @@ const safeAsset=(base,file)=>{
  }catch{}
  return '';
 };
-const placeholder=(k='bag')=>`<span class="sc-placeholder">${ic(k)}</span>`;
-const photo=(base,f,label)=>safeAsset(base,f)?`<img src="${e(safeAsset(base,f))}" alt="${e(label)}" loading="lazy" decoding="async">`:placeholder();
+const branchCovers=['0D8A2583.webp','0D8A2752-1024x683.webp','0D8A2643-1024x683.webp','IMG_0626-1024x718.webp','0D8A2729-1024x683.webp','0D8A2577.webp'];
+const menuIllustrations=Object.fromEntries(Array.from({length:9},(_,i)=>['dish-'+(45+i),'menu-illustration-'+(45+i)+'.webp']));
+const categoryCovers={'الشاورما':'0D8A2583.webp','الفروج':'0D8A2752-1024x683.webp','السندويش':'IMG_0732.webp','الوجبات':'IMG_0626-1024x718.webp','السلطات':'IMG_0662.webp','مقبلات':'0D8A2744-1024x683.webp','البطاطا':'menu-illustration-46.webp','شاورما لحمة':'menu-illustration-47.webp','مشروبات':'menu-illustration-49.webp','إضافات':'menu-illustration-50.webp'};
+const photo=(base,file,label,fallback,caption='صورة توضيحية')=>{
+ const actual=safeAsset(base,file),backup=asset(base,fallback||'0D8A2583.webp');
+ const primary=actual||backup;
+ return `<img src="${e(primary)}" alt="${e(actual?label:caption+' · '+label)}" loading="lazy" decoding="async" data-sham-fallback="${e(backup)}" data-sham-caption="${e(caption)}" data-sham-brand="${e(asset(base,'brand.jpg'))}"><span class="sc-photo-caption" ${actual?'hidden':''}>${e(caption)}</span>`;
+};
+// Also handle expired or removed uploaded images with a clearly labelled local photo.
+if(typeof document!=='undefined')document.addEventListener('error',event=>{
+ const img=event.target;if(!(img instanceof HTMLImageElement)||!img.dataset.shamFallback)return;
+ const fallback=img.dataset.shamFallback;delete img.dataset.shamFallback;
+ const caption=img.nextElementSibling;if(caption?.classList.contains('sc-photo-caption'))caption.hidden=false;
+ img.alt=img.dataset.shamCaption||'صورة توضيحية';
+ if(img.getAttribute('src')===fallback){img.src=img.dataset.shamBrand;return;}
+ img.src=fallback;
+},true);
 
 export function makeCustomer({render,setView}={}){
  let state={},lastBranch, active='', query='', nonSpicy=false, filters=false, accountSection='', branchOnly=false, viewed;
@@ -110,11 +125,11 @@ export function makeCustomer({render,setView}={}){
  }
  function branchesMarkup(full){
   const b=branch(), bs=(state.branches||[]).filter(x=>!branchOnly||x.active);
-  const c=[['0D8A2583.webp','شاورما عربي'],['0D8A2752-1024x683.webp','وجبة فروج'],['0D8A2643-1024x683.webp','شاورما']];
+
   const shown=full?bs:bs.filter(x=>x.active).slice(0,4);
   return `<section class="sc-section sc-branches" id="branches"><div class="sc-heading"><div><p class="sc-label">من أي منطقة؟</p><h2>فروع مأكولات الشام</h2></div>${full?'<button class="sc-inline" type="button" data-sham="available" aria-pressed="'+branchOnly+'">'+(branchOnly?'عرض الكل':'الفروع الموجودة فقط')+'</button>':'<button class="sc-inline" type="button" data-act="nav" data-id="branches">كل الفروع ←</button>'}</div>
    ${full?`<div class="sc-locate"><button type="button" data-act="gps">${ic('pin')} استخدم موقعي</button><small>رح نظهر كل الفروع إذا ما توفر اقتراح موثوق.</small></div>${state.gpsMsg?`<p class="notice" role="status">${e(state.gpsMsg)}${state.suggest?.b?.id?` <button type="button" class="sec" data-act="branch" data-id="${e(state.suggest.b.id)}">اختار هالفرع</button>`:''}</p>`:''}`:''}
-   <div class="sc-branch-grid">${shown.map((x,i)=>`<article class="sc-branch-card"><button type="button" class="sc-branch-link" data-act="branch" data-id="${e(x.id)}" ${x.active?'':'disabled'}><div class="sc-branch-cover">${state.featureMode?(x.image?photo(state.base,x.image,'صورة فرع '+x.name):`<span class="sc-placeholder sham-branch-photo-fallback">${ic('pin')}<small>ما في صورة للمكان بعد</small></span>`):photo(state.base,x.image||c[i%3][0],x.image?x.name:'من أطباق مأكولات الشام')}<img class="sc-branch-logo" src="${e(logo())}" alt=""><span class="sc-branch-status">${state.featureMode&&branchStatus(x)?e(branchStatus(x)):!x.active?'قريباً':b?.id===x.id?'فرعك الحالي':'منيو الفرع'}</span></div><div class="sc-branch-info"><div><h3>${e(x.name)}</h3><span>${ic('pin')}${e(x.address||'دمشق وريفها')}</span>${state.featureMode&&x.active&&x.eta_minutes?`<small class="sham-branch-eta">توصيل متوقّع: ${e(x.eta_minutes)} دقيقة</small>`:''}</div>${ic('arrow')}</div></button></article>`).join('')||'<p class="sc-empty">ما في فروع للعرض.</p>'}</div></section>`;
+   <div class="sc-branch-grid">${shown.map((x,i)=>`<article class="sc-branch-card"><button type="button" class="sc-branch-link" data-act="branch" data-id="${e(x.id)}" ${x.active?'':'disabled'}><div class="sc-branch-cover">${photo(state.base,x.image,'فرع '+x.name,branchCovers[i%branchCovers.length],'من أطباقنا')}<img class="sc-branch-logo" src="${e(logo())}" alt=""><span class="sc-branch-status">${state.featureMode&&branchStatus(x)?e(branchStatus(x)):!x.active?'قريباً':b?.id===x.id?'فرعك الحالي':'منيو الفرع'}</span></div><div class="sc-branch-info"><div><h3>${e(x.name)}</h3><span>${ic('pin')}${e(x.address||'دمشق وريفها')}</span>${state.featureMode&&x.active&&x.eta_minutes?`<small class="sham-branch-eta">توصيل متوقّع: ${e(x.eta_minutes)} دقيقة</small>`:''}</div>${ic('arrow')}</div></button></article>`).join('')||'<p class="sc-empty">ما في فروع للعرض.</p>'}</div></section>`;
  }
  function categoryRow(){
   return `<div class="sc-cat-list" role="group" aria-label="تصنيفات المنيو">${['الكل',...categories].map((c,i)=>`<button type="button" data-sham="category" data-id="${e(i?c:'')}" aria-pressed="${(active||'الكل')===c}">${i===1?ic('fire'):''}${e(c)}</button>`).join('')}</div>`;
@@ -139,7 +154,7 @@ export function makeCustomer({render,setView}={}){
   const fav=get().fav.includes(p.id),price=prices(p),sell=!!state.branch&&stock(p)&&price!=null;
   const id=e(p.id),name=e(p.name),d=lineDraft(p.id);
   return `<article class="sc-item" data-sham-line="${id}">
-   <div class="sc-item-photo">${photo(state.base,p.image,p.name)}<button type="button" class="sc-like" aria-label="${fav?'إزالة من المفضلة':'إضافة إلى المفضلة'}" aria-pressed="${fav}" data-sham="fav" data-id="${id}">${ic('heart')}</button></div>
+   <div class="sc-item-photo">${photo(state.base,p.image,p.name,menuIllustrations[p.id]||categoryCovers[p.category]||branchCovers[0])}<button type="button" class="sc-like" aria-label="${fav?'إزالة من المفضلة':'إضافة إلى المفضلة'}" aria-pressed="${fav}" data-sham="fav" data-id="${id}">${ic('heart')}</button></div>
    <div class="sc-item-info">${p.badge?`<span class="sc-item-badge">${e(p.badge==='شائع'?'الأكثر طلباً':p.badge)}</span>`:''}<h3>${name}</h3><p>${e(p.description||p.category)}</p><div class="sc-item-foot"><b>${state.branch?(price==null?'السعر غير متاح':money(price)):'حسب الفرع'}</b>${state.branch?`<span class="sc-availability ${sell?'is-available':'is-unavailable'}">${sell?'متاح':'غير متاح'}</span>`:`<button type="button" class="sc-plus" aria-label="اختر فرعاً لـ ${name}" data-act="nav" data-id="branches">${ic('bag')}</button>`}</div></div>
    ${sell?`<div class="sc-line-controls">
     <div class="sc-line-first"><div class="sc-stepper" aria-label="كمية ${name}"><button type="button" data-sham="qty-minus" aria-label="إنقاص كمية ${name}">−</button><input type="number" min="1" max="999" step="1" inputmode="numeric" dir="ltr" data-sham-input="qty" value="${e(d.qty)}" aria-label="كمية ${name}"><button type="button" data-sham="qty-plus" aria-label="زيادة كمية ${name}">+</button></div>
