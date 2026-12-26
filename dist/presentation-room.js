@@ -1,21 +1,37 @@
 // Isolated, private, time-limited showroom. Never use for real orders.
 const validRoom=value=>/^[A-Za-z0-9_-]{43}$/.test(String(value||''));
 const sessionKey='sham-presentation-session-v1';
-// The temporary showroom invite can arrive in a query parameter (mobile apps may drop fragments).
+const deviceKey='sham-presentation-device-v1';
+const release='device11';
+// Explicit invite wins. Keep the full query in the address bar so a copied address
+// or a link sent to another phone does not lose its room when fragments are stripped.
 const initialUrl=new URL(location.href);
-let incoming=initialUrl.searchParams.get('demo')||new URLSearchParams(initialUrl.hash.slice(1)).get('room')||'';
-// Recover the room only within the same tab, not public/global local storage.
-if(!incoming){try{incoming=sessionStorage.getItem(sessionKey)||'';}catch{}}
+const queryInvite=initialUrl.searchParams.get('demo');
+const fragmentInvite=new URLSearchParams(initialUrl.hash.slice(1)).get('room');
+let incoming=[queryInvite,fragmentInvite].find(validRoom)||'';
+const explicitInvite=queryInvite!==null||fragmentInvite!==null;
+if(!incoming&&!explicitInvite&&(document.body?.dataset.guest==='sham'||document.documentElement.dataset.guest==='sham')){
+ try{incoming=sessionStorage.getItem(sessionKey)||'';}catch{}
+ if(!validRoom(incoming)){try{incoming=localStorage.getItem(deviceKey)||'';}catch{}}
+}
 const token=validRoom(incoming)?incoming:'';
 export const roomEnabled=validRoom(token);
 export const roomSuffix=roomEnabled?':presentation:'+token.slice(0,16):'';
-if(roomEnabled){try{sessionStorage.setItem(sessionKey,token);{const u=new URL(location.href);u.searchParams.delete('demo');u.hash='room='+token;history.replaceState(null,'',u.href);}}catch{}}
+function inviteUrl(href,invite=token){
+ const u=new URL(href,location.href);u.searchParams.set('v',release);
+ u.searchParams.set('demo',invite);u.hash='room='+invite;return u;
+}
+if(roomEnabled){
+ try{sessionStorage.setItem(sessionKey,token);}catch{}
+ try{history.replaceState(null,'',inviteUrl(location.href).href);}catch{}
+}
+const clone=value=>JSON.parse(JSON.stringify(value));
 const roomIdentity=roomEnabled?(Array.from(token).reduce((h,ch)=>Math.imul(h^ch.charCodeAt(0),16777619)>>>0,2166136261).toString(16).toUpperCase().padStart(8,'0').slice(-6)):'';
 let connected=false;
 export const roomConnected=()=>connected;
 function extractRoom(value){
- const clean=String(value||'').trim();if(validRoom(clean))return clean;
- try{const u=new URL(clean);if(u.origin!==location.origin)return '';const key=u.searchParams.get('demo')||new URLSearchParams(u.hash.slice(1)).get('room');return validRoom(key)?key:'';}catch{return '';}
+ const clean=String(value||'').trim().replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g,'');if(validRoom(clean))return clean;
+ try{const u=new URL(clean);if(u.origin!==location.origin)return '';const key=[u.searchParams.get('demo'),new URLSearchParams(u.hash.slice(1)).get('room')].find(validRoom);return key||'';}catch{return '';}
 }
 export function showRoomDialog(){
  let dialog=document.getElementById('sham-room-join');if(dialog){dialog.showModal();return;}
@@ -28,19 +44,21 @@ export function showRoomDialog(){
   const base=new URL(import.meta.url);
   const links=document.createElement('div');links.className='sham-room-links';
   for(const [path,label] of paths){
-   const u=new URL('./'+path+'/',base);u.searchParams.set('v','connect9');u.searchParams.set('demo',token);u.hash='';
+   const u=inviteUrl(new URL('./'+path+'/',base));
    const a=document.createElement('a');a.textContent='افتح '+label;a.href=u.href;links.append(a);
+   const copy=document.createElement('button');copy.type='button';copy.className='sec';copy.textContent='نسخ رابط '+label;
+   copy.onclick=async()=>{try{await navigator.clipboard.writeText(u.href);copy.textContent='تم النسخ ✓';}catch{const box=document.createElement('textarea');box.value=u.href;box.dir='ltr';box.readOnly=true;links.append(box);box.select();}};links.append(copy);
   }
   dialog.append(links);
  }
  const form=document.createElement('form');
  const label=document.createElement('label');label.textContent='رابط غرفة العرض أو رمز الربط';
- const input=document.createElement('input');input.type='text';input.dir='ltr';input.autocomplete='off';input.spellcheck=false;input.placeholder='الصق الرابط الكامل هنا';input.required=true;
+ const input=document.createElement('input');input.type='text';input.dir='ltr';input.autocomplete='off';input.autocapitalize='none';input.spellcheck=false;input.placeholder='الصق الرابط الكامل هنا';input.required=true;
  label.append(input);
  const message=document.createElement('p');message.setAttribute('role','status');
  const button=document.createElement('button');button.type='submit';button.textContent='اتصل بغرفة العرض';
  form.append(label,message,button);
- form.onsubmit=e=>{e.preventDefault();const next=extractRoom(input.value);if(!next){message.textContent='الرابط ناقص أو غير صحيح. انسخ الرابط الكامل.';return;}try{sessionStorage.setItem(sessionKey,next)}catch{}const u=new URL(location.href);u.hash='';u.searchParams.set('demo',next);u.searchParams.set('v','connect9');location.href=u.href;if(u.pathname===location.pathname&&u.search===location.search)location.reload();};
+ form.onsubmit=e=>{e.preventDefault();const next=extractRoom(input.value);if(!next){message.textContent='الرابط ناقص أو غير صحيح. انسخ الرابط الكامل.';return;}try{sessionStorage.setItem(sessionKey,next)}catch{}const u=inviteUrl(location.href,next);if(u.href===location.href)location.reload();else location.href=u.href;};
  const close=document.createElement('button');close.type='button';close.className='sec';close.textContent='إغلاق';close.onclick=()=>dialog.close();
  dialog.append(form,close);document.body.append(dialog);dialog.showModal();
 }
@@ -79,7 +97,7 @@ function accept(data){
  if(!data?.ok||!data.payload||!Number.isInteger(data.rev))throw Error('رابط غرفة العرض غير صالح أو انتهت صلاحيته.');
  if(data.rev<rev&&ready)return;
  const updated=data.rev!==rev||!ready;
- rev=data.rev;ready=true;lastConfirmed=structuredClone(data.payload);
+ rev=data.rev;ready=true;lastConfirmed=clone(data.payload);try{localStorage.setItem(deviceKey,token);}catch{}
  if(updated)apply(data.payload);
  overlay(false);status('متصل • غرفة العرض',true);
 }
@@ -95,7 +113,7 @@ export function startRoom({onSnapshot,shouldPull}){
  apply=onSnapshot;canPull=shouldPull||(()=>true);
  overlay(true,'جارٍ الاتصال بغرفة العرض المشتركة…');status('جارٍ الاتصال…');
  // Retain room in navigation links so all four pages use the same test.
- document.querySelectorAll('a[href*="showcase-"],a.brand,a.suite-admin-brand').forEach(a=>{const url=new URL(a.href,location.href);if(url.origin===location.origin){url.searchParams.set('demo',token);url.searchParams.set('v','connect9');url.hash='';a.href=url.href;}});
+ document.querySelectorAll('a[href*="showcase-"],a.brand,a.suite-admin-brand').forEach(a=>{const url=new URL(a.href,location.href);if(url.origin===location.origin){a.href=inviteUrl(url).href;}});
  void pull(true);setInterval(()=>void pull(),2000);
  window.addEventListener('focus',()=>void pull(true));
  window.addEventListener('online',()=>void pull(true));
@@ -113,7 +131,7 @@ export function saveRoom(payload){
    if(data.conflict){rev=-1;accept(data);status('تغيّرت البيانات بجهاز آخر. أعد العملية بعد التحديث.');return false;}
    // Always apply the acknowledged server snapshot, even after an equal value.
    rev=-1;accept(data);return true;
-  }catch(e){status(e.message);try{rev=-1;accept(await exchange());status('لم يتأكد الحفظ. راجع الحالة قبل المحاولة مرة ثانية.');}catch{if(lastConfirmed)apply(structuredClone(lastConfirmed));ready=false;overlay(true,'انقطع الاتصال قبل تأكيد الحفظ. تحقق من حالة الطلب بعد إعادة الاتصال.');}return false;}
+  }catch(e){status(e.message);try{rev=-1;accept(await exchange());status('لم يتأكد الحفظ. راجع الحالة قبل المحاولة مرة ثانية.');}catch{if(lastConfirmed)apply(clone(lastConfirmed));ready=false;overlay(true,'انقطع الاتصال قبل تأكيد الحفظ. تحقق من حالة الطلب بعد إعادة الاتصال.');}return false;}
   finally{writing=false;pending=null;}
  })();return pending;
 }

@@ -1,8 +1,8 @@
 import {ensureWeightItem,isWeight} from '../weight.js';
 import {DEMO_PERMISSIONS,demoAllowed} from '../demo-permissions.js';
-import {roomEnabled,startRoom,saveRoom} from '../presentation-room.js?v=connect9';
+import {roomEnabled,startRoom,saveRoom} from '../presentation-room.js?v=device11';
 import {BRANCHES,seed} from '../data.js';
-import {GUEST_STORE,GUEST_SETTINGS,guestConfig} from '../guest-showroom.js?v=nutrition10';
+import {GUEST_STORE,GUEST_SETTINGS,guestConfig} from '../guest-showroom.js?v=device11';
 const $=id=>document.getElementById(id);
 const branch=$('branch'), display=$('display'), finance=$('finance'), promo=$('promo');
 const field=(f,n)=>f.elements.namedItem(n);

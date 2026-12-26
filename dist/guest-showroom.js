@@ -1,5 +1,5 @@
 import {isWeight} from './weight.js';
-import {roomSuffix} from './presentation-room.js?v=connect9';
+import {roomSuffix} from './presentation-room.js?v=device11';
 export const guest=document.body?.dataset.guest==='sham';
 export const GUEST_STORE='sham-guest-orders-v1'+roomSuffix, GUEST_SETTINGS='sham-guest-settings-v1'+roomSuffix, GUEST_TRACK='sham-guest-track-v1:'+roomSuffix;
 export function guestConfig(){try{const v=JSON.parse(localStorage.getItem(GUEST_SETTINGS)||'{}');return {display:v.display||{},costs:v.costs||{},promos:Array.isArray(v.promos)?v.promos:[],permissions:v.permissions&&typeof v.permissions==='object'?v.permissions:{}};}catch{return {display:{},costs:{},promos:[],permissions:{}};}}
