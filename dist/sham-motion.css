@@ -58,3 +58,11 @@ html[data-sham-theme=dark] .sham-mesh i:nth-child(3),html[data-motion-admin] .sh
 @keyframes sham-drift-two{from{transform:translate3d(0,0,0) scale(1.1)}to{transform:translate3d(78px,-62px,0) scale(.92)}}
 @media(prefers-reduced-motion:reduce){.sham-mesh i{animation:none!important;will-change:auto}}
 @media print{.sham-mesh{display:none!important}}
+#sham-room-status{position:relative;z-index:25;text-align:center;padding:5px 12px;font:700 12px/1.5 Cairo,system-ui,sans-serif;background:#fbe2ca;color:#802822}
+#sham-room-status[data-ok=true]{background:#e7f2e8;color:#25583b}
+#sham-room-block{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#140c10c9;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:22px}
+#sham-room-block[hidden]{display:none}
+#sham-room-block>div{max-width:420px;padding:26px;border-radius:22px;background:#2c1a1d;color:#fff4ed;border:1px solid #aa4a42;text-align:center}
+#sham-room-block strong{font-size:1.55rem}
+#sham-room-block button{background:#c92528;border:0;color:white;margin:auto;display:inline-block}
+@media print{#sham-room-status,#sham-room-block{display:none!important}}

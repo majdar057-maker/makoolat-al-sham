@@ -1,5 +1,6 @@
+import {roomSuffix} from './presentation-room.js?v=room2';
 export const guest=document.body?.dataset.guest==='sham';
-export const GUEST_STORE='sham-guest-orders-v1', GUEST_SETTINGS='sham-guest-settings-v1', GUEST_TRACK='sham-guest-track-v1:';
+export const GUEST_STORE='sham-guest-orders-v1'+roomSuffix, GUEST_SETTINGS='sham-guest-settings-v1'+roomSuffix, GUEST_TRACK='sham-guest-track-v1:'+roomSuffix;
 export function guestConfig(){try{const v=JSON.parse(localStorage.getItem(GUEST_SETTINGS)||'{}');return {display:v.display||{},costs:v.costs||{},promos:Array.isArray(v.promos)?v.promos:[]};}catch{return {display:{},costs:{},promos:[]};}}
 export function guestMargins(orders,branch,date,dateKey){
  const rows=new Map();

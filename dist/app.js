@@ -2,7 +2,8 @@ import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
 import {makeCustomer,addChime} from './customer-refresh.js';
 import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting} from './staff-refresh.js';
 import * as net from './cloud.js';
-import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js';
+import { roomEnabled,startRoom,saveRoom,roomSuffix } from './presentation-room.js?v=room2';
+import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=room2';
 import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
 import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js';
 import {makeOrderMap,mapMarkup,lookupMap} from './order-map.js';
@@ -11,7 +12,7 @@ import {initCustomer} from './customer-features.js';
 import {initTracking} from './tracking.js';
 import {initCashierFinance} from './cashier-finance.js';
 const $=s=>document.querySelector(s),role=document.body.dataset.role,base=document.body.dataset.base,app=$('#app'),modal=$('#modal');
-const store=guest?GUEST_STORE:'sham-counter-preview-3', profiles=guest?'sham-guest-profile-v1':'sham-profiles-preview-1', params=new URLSearchParams(location.search);
+const store=guest?GUEST_STORE:'sham-counter-preview-3', profiles=guest?'sham-guest-profile-v1'+roomSuffix:'sham-profiles-preview-1', params=new URLSearchParams(location.search);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('en').format(n)+' ل.س', safe=x=>/^[\w-]{1,60}$/.test(x);
 const stages={new:'وصل الطلب',accepted:'قيد التحضير',ready:'جاهز للتسليم',assigned:'عند السائق',done:'تم التسليم',canceled:'تم إلغاء الطلب'};
@@ -27,7 +28,7 @@ function read(){try{
  localStorage.setItem(store,JSON.stringify(old));return old;
  }catch{return seed(branches)}}
 function readProfile(){try{const p=localStorage.getItem(profiles);if(p&&safe(p))return p;const q='SHAM-'+crypto.randomUUID().slice(0,8).toUpperCase();localStorage.setItem(profiles,q);return q}catch{return 'SHAM-DEMO'}}
-function save(){if(net.cloudEnabled())return;try{localStorage.setItem(store,JSON.stringify(db))}catch{}}
+function save(){if(net.cloudEnabled())return Promise.resolve(true);try{localStorage.setItem(store,JSON.stringify(db))}catch{}return guest&&roomEnabled?saveRoom({state:db,settings:guestConfig()}):Promise.resolve(true)}
 let checkoutPin=null,checkoutPhone='',cloudRequest=null;
 const orderMap=makeOrderMap(base),chrome=makeChrome({role,base,pop});
 const guestNet={
@@ -123,7 +124,7 @@ async function orderStart(){
  for(const [k,n] of Object.entries(need))db.stock[branch][k]-=n;
  refCode=($('#ref').value||'').trim().toUpperCase();const t=totals();const inviter=!!db.customers[refCode]&&refCode!==profile&&!db.customers[profile]?refCode:null;
  const o={destination:checkoutType==='delivery'?(address||(checkoutPin?'دبوس موقع التوصيل':demoDest)):null,contactPhone:phone,pin:checkoutType==='delivery'?checkoutPin:null,id:guest?String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000):crypto.randomUUID().slice(0,8).toUpperCase(),lines:guest?cart.map(l=>({...l,unitCost:guestConfig().costs[branch]?.[l.id]??null})):cart.slice(),order_note:guest?orderNote.trim():null,eta_minutes:guest?branchBy(branch)?.eta_minutes:null,branch,profile,type:checkoutType,time:time||'الآن',status:'new',price:t.total,sub:t.sub,deliveryFee:t.del,discount:t.cut,creditsUsed:t.used,pricing:{discountRate:t.sub?t.cut/t.sub:0,deliveryFee:t.del,used:t.used,freeAtOrder:db.config.free,baseDeliveryFee:checkoutType==='pickup'?0:Math.ceil(loc&&branchBy(branch)?.lat?distance(loc,branchBy(branch)):3)*db.config.perKm},method:'كاش',at:new Date().toISOString(),inviter};
- db.customers[profile]=true;db.orders.push(o);save();orderNote='';cart.length=0;schedule='';area='';checkoutPhone='';checkoutPin=null;latest=o.id;try{localStorage.setItem(guest?'sham-guest-last-order':'sham-last-order',latest)}catch{}modal.close();setView('orders');
+ db.customers[profile]=true;db.orders.push(o);if(!await save())return;orderNote='';cart.length=0;schedule='';area='';checkoutPhone='';checkoutPin=null;latest=o.id;try{localStorage.setItem(guest?'sham-guest-last-order'+roomSuffix:'sham-last-order',latest)}catch{}modal.close();setView('orders');
 }
 function dash(){
  const captions={delivery:['لوحة التوصيل','الطلبات المسندة إلى السائق التجريبي.'],sales:['المبيعات والكاشير','تصفية الفرع، متابعة الطلبات وطباعة الفاتورة.'],admin:['الإدارة العامة','تعديل بيانات المنيو والعروض التجريبية لهذا المتصفح.']};
@@ -213,7 +214,7 @@ async function advance(id,next){
  if(next==='assigned'){if(!assignReady(o,db,o.branch)){alert('ما في سائق متاح حالياً؛ الطلب محفوظ بانتظار السائق.');return}}
  else {o.status=next; if(next==='ready'){o.readyAt=new Date().toISOString();if(o.type==='delivery')assignReady(o,db,o.branch);}
  if(next==='done'){o.deliveredAt=new Date().toISOString();if(role==='delivery')assignWaiting(o.branch,db);}}
- save();render();if(next==='accepted')printReceipt(o)
+ if(!await save())return;render();if(next==='accepted')printReceipt(o)
 }
 async function remoteStaff(kind,o,input){
  if(kind==='cancel')await net.rpc('sham_cancel',{p_order:Number(o.id),p_reason:input.reason});
@@ -234,7 +235,7 @@ function render(){
  if(net.cloudEnabled()&&role==='delivery'&&staffAccount)app.insertAdjacentHTML('beforeend','<button class="sec" data-act="cloud-available">'+(staffAccount.available?'وقف استقبال الطلبات':'أنا متاح للتوصيل')+'</button>');
  if(net.cloudEnabled()&&(role==='customer'||staffAccount))app.insertAdjacentHTML('beforeend',net.who()?'<button class="sec" data-act="cloud-logout">تسجيل الخروج</button>':'<button class="sec" data-act="cloud-login">تسجيل الدخول للطلب</button>');
  if(guest&&cashierFinance)app.insertAdjacentHTML('beforeend','<div data-guest-finance-anchor></div>');
- if(cf||tracking||cashierFinance){const relevant=invoicesForMe();cf?.update(relevant,branch);tracking?.update(relevant);cashierFinance?.update(relevant,branch);}$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=guest?'عرض بلا حساب • البيانات التدريبية مشتركة بين تبويبات نفس المتصفح فقط.':net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
+ if(cf||tracking||cashierFinance){const relevant=invoicesForMe();cf?.update(relevant,branch);tracking?.update(relevant);cashierFinance?.update(relevant,branch);}$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=guest?(roomEnabled?'غرفة عرض مشتركة بين الأجهزة • بيانات تدريبية فقط.':'عرض بلا حساب • البيانات التدريبية مشتركة بين تبويبات نفس المتصفح فقط.'):net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
 document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEnabled()||staffAccount)&&staffClick(e,staffContext()))return;const el=e.target.closest('[data-act]');if(!el)return;const id=el.dataset.id;switch(el.dataset.act){
  case 'nav':if(role==='customer')setView(id);else{if(role==='delivery')driverView=id;else if(role==='sales')salesView=id;render();window.scrollTo({top:0,behavior:'instant'})}break;
  case 'go-menu':if(!branch)setView('branches');else document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});break;
@@ -266,10 +267,14 @@ document.addEventListener('submit',e=>{if(e.target.id==='cloud-login-form'){e.pr
  if(e.target.id==='stock'&&branch){for(const [k,v] of f){const [kind,id]=k.split(':');(kind==='price'?db.prices:db.stock)[branch][id]=Number(v)}}save();render()});
 window.addEventListener('storage',e=>{if(!net.cloudEnabled()&&(e.key===store||(guest&&e.key===GUEST_SETTINGS))){db=read();render()}});
 $('#brand-img').src=base+'media/brand.jpg';$('#open-cart').onclick=basket;if($('#cartbar-open'))$('#cartbar-open').onclick=basket;
-try{latest=localStorage.getItem(guest?'sham-guest-last-order':'sham-last-order')}catch{}
+try{latest=localStorage.getItem(guest?'sham-guest-last-order'+roomSuffix:'sham-last-order')}catch{}
 if(role!=='customer')branch=staffBranch(staffContext());
 if(net.cloudEnabled()){db={...seed(branches),orders:[]};if(net.usernameMode){branches=[];branch='';Object.assign(db,{products:[],prices:{},stock:{},drivers:[]});}if(net.who())profile=net.who();}
 render();
+if(guest&&roomEnabled)startRoom({
+ onSnapshot:payload=>{try{localStorage.setItem(store,JSON.stringify(payload.state));localStorage.setItem(GUEST_SETTINGS,JSON.stringify(payload.settings));}catch{}db=payload.state;render();},
+ shouldPull:()=>!modal.open&&!(role==='customer'&&['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))
+});
 function loginBox(){if(!net.cloudEnabled())return;const user=net.usernameMode?'<label class="field">اسم المستخدم<input dir="ltr" class="ctrl" spellcheck="false" autocapitalize="none" inputmode="text" type="text" name="email" autocomplete="username" maxlength="45" required></label>':'<label class="field">البريد<input class="ctrl" type="email" name="email" autocomplete="username" required></label>';pop('<h2 id="modal-heading">دخول الحساب</h2><form id="cloud-login-form">'+user+'<label class="field">كلمة السر<input class="ctrl" type="password" name="password" autocomplete="current-password" required></label><button>دخول</button><p role="status"></p></form>')}
 async function doLogin(form){const data=new FormData(form),msg=form.querySelector('p');try{await net.signIn(data.get('email'),data.get('password'));profile=net.who();await refreshCloud();if(role!=='customer'&&!staffAccount){await net.signOut();db.orders=[];profile=readProfile();msg.textContent='هذا الحساب مو مخوّل لهالواجهة.';return}modal.close();render();if(net.showcaseMode&&reopenCheckoutAfterLogin){reopenCheckoutAfterLogin=false;basket();}}catch(e){msg.textContent=e.message}}
 async function refreshCloud(){
