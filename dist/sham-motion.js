@@ -83,9 +83,17 @@ function setup(){
  const forms=['display','finance','promo','permissions'].map(id=>document.getElementById(id));
  if(forms.every(Boolean)&&document.documentElement.hasAttribute('data-motion-admin')){
   const tabbar=document.createElement('div');tabbar.className='motion-admin-tabs';tabbar.setAttribute('role','group');tabbar.setAttribute('aria-label','أقسام الإدارة');
-  const labels=['حالة الفروع','الأصناف والأسعار','العروض','الصلاحيات'];
+  const labels=['الفروع','الأصناف والأسعار','العروض','الصلاحيات'];
+  const strokes=['<path d="M3 9 5 4h14l2 5v3h-18zM5 12v8h14v-8M10 20v-6h4v6"/>','<path d="M4 5h16v15H4zM4 10h16M9 10v10M15 10v10"/>','<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8" cy="8" r="1.5"/>','<path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6zM9 12l2 2 4-4"/>'];
+  const theme=document.getElementById('suite-admin-theme');
+  if(theme){
+    const key='sham-display-theme-v1';
+    const set=value=>{document.documentElement.dataset.shamTheme=value;theme.textContent=value==='dark'?'☀ نهاري':'☾ ليلي';theme.setAttribute('aria-label',value==='dark'?'انتقل للوضع النهاري':'انتقل للوضع الليلي');try{localStorage.setItem(key,value)}catch{}};
+    let saved='light';try{saved=localStorage.getItem(key)==='dark'?'dark':'light'}catch{};set(saved);
+    theme.addEventListener('click',()=>set(document.documentElement.dataset.shamTheme==='dark'?'light':'dark'));
+  }
   const select=i=>{forms.forEach((f,j)=>{f.hidden=i!==j;tabbar.children[j].setAttribute('aria-pressed',String(i===j));});enter(forms[i]);};
-  forms.forEach((f,i)=>{const b=document.createElement('button');b.type='button';b.textContent=labels[i];b.setAttribute('aria-controls',f.id);b.addEventListener('click',()=>select(i));tabbar.append(b);});
+  forms.forEach((f,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+strokes[i]+'</svg><span>'+labels[i]+'</span>';b.setAttribute('aria-controls',f.id);b.addEventListener('click',()=>{select(i);f.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});});tabbar.append(b);});
   forms[0].parentNode.before(tabbar);select(0);
  }
 }
