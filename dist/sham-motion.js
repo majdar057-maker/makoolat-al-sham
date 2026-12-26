@@ -80,10 +80,10 @@ function setup(){
  }
  decorateDynamic();
  if(phraseSets[dynamicRole()])setInterval(advancePhrase,3500);
- const forms=['display','finance','promo'].map(id=>document.getElementById(id));
+ const forms=['display','finance','promo','permissions'].map(id=>document.getElementById(id));
  if(forms.every(Boolean)&&document.documentElement.hasAttribute('data-motion-admin')){
   const tabbar=document.createElement('div');tabbar.className='motion-admin-tabs';tabbar.setAttribute('role','group');tabbar.setAttribute('aria-label','أقسام الإدارة');
-  const labels=['حالة الفروع','الأصناف والأسعار','العروض'];
+  const labels=['حالة الفروع','الأصناف والأسعار','العروض','الصلاحيات'];
   const select=i=>{forms.forEach((f,j)=>{f.hidden=i!==j;tabbar.children[j].setAttribute('aria-pressed',String(i===j));});enter(forms[i]);};
   forms.forEach((f,i)=>{const b=document.createElement('button');b.type='button';b.textContent=labels[i];b.setAttribute('aria-controls',f.id);b.addEventListener('click',()=>select(i));tabbar.append(b);});
   forms[0].parentNode.before(tabbar);select(0);

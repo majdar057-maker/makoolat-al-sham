@@ -1,9 +1,10 @@
 import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
-import {makeCustomer,addChime} from './customer-refresh.js?v=feedback5';
-import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting} from './staff-refresh.js';
+import {makeCustomer,addChime} from './customer-refresh.js?v=nectar6';
+import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting,driverManagement} from './staff-refresh.js?v=permissions6';
 import * as net from './cloud.js';
 import { roomEnabled,startRoom,saveRoom,roomSuffix } from './presentation-room.js?v=room2';
-import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=room2';
+import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=permissions6';
+import {demoAllowed} from './demo-permissions.js';
 import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
 import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js?v=feedback5';
 import {makeOrderMap,mapMarkup,lookupMap} from './order-map.js';
@@ -64,12 +65,15 @@ function pop(content){modal.innerHTML=content+'<div class="btns"><button type="b
 const iconPaths={
  home:'<path d="M3 11l9-8 9 8v9h-6v-5H9v5H3z"/>',orders:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6"/>',
  cart:'<path d="M3 4h3l2 11h10l3-7H7m2 12h.1m8 0h.1" />',branches:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1116 0z"/><circle cx="12" cy="10" r="2"/>',
+ drivers:'<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 17 10 9h4l4 9m-8-9-3-3H5m9 3 2-4h3"/>',
  account:'<circle cx="12" cy="8" r="3.5"/><path d="M4 20a8 8 0 0116 0"/>',gift:'<path d="M4 10h16v11H4zM3 6h18v4H3zm9 0v15M12 6C5 6 6 0 9 2c1 1 3 4 3 4zm0 0c7 0 6-6 3-4-1 1-3 4-3 4z"/>'
 };
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${iconPaths[k]||''}</svg>`;
 let view='home',driverView='home',salesView='orders',staffAccount=null,remoteError='';
 const refreshed=makeCustomer({render:()=>render(),setView:v=>setView(v)});
-const staffContext=()=>({role,branch,branches,db,base,driverView,salesView,render,save,pop,modal,membership:staffAccount?{branch_id:staffAccount.branch,driver_id:staffAccount.role==='delivery'?staffAccount.user_id:null}:null,mutate:net.cloudEnabled()?remoteStaff:null});
+const staffContext=()=>({role,branch,branches,db,base,driverView,salesView,render,save,pop,modal,guest:guest&&!net.cloudEnabled(),settings:guestConfig(),membership:staffAccount?{branch_id:staffAccount.branch,driver_id:staffAccount.role==='delivery'?staffAccount.user_id:null}:null,mutate:net.cloudEnabled()?remoteStaff:null});
+const staffCan=(key,b=staffBranch(staffContext()))=>!guest||net.cloudEnabled()||role==='admin'||demoAllowed(guestConfig(),b,role,key);
+const permissionNotice='<p class="notice">هذا القسم غير متاح حسب صلاحيات الفرع. راجع الإدارة.</p>';
 function clock24(){return new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Damascus',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());}
 const dateKey=stamp=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Damascus'}).format(new Date(stamp));
 const clockText=stamp=>new Intl.DateTimeFormat('ar-SY-u-nu-latn',{timeZone:'Asia/Damascus',hour:'2-digit',minute:'2-digit'}).format(new Date(stamp));
@@ -77,7 +81,7 @@ const demoDest='ساحة العباسيين، دمشق (عنوان تجريبي)
 function setView(v){view=v;render();window.scrollTo({top:0,behavior:'instant'});}
 function navRender(){
  const target=$('#app-nav');if(!target)return;
- const list=role==='customer'?[['home','الرئيسية'],['orders','طلباتي'],['cart','السلة'],['branches','الفروع'],['account','حسابي']]:role==='delivery'?[['home','الرئيسية'],['orders','الطلبات'],['account','حسابي']]:role==='sales'?[['orders','طلبات الزبائن'],['cart','المبيعات'],['branches','الأصناف']]:[];
+ const list=role==='customer'?[['home','الرئيسية'],['orders','طلباتي'],['cart','السلة'],['branches','الفروع'],['account','حسابي']]:role==='delivery'?[['home','الرئيسية'],['orders','الطلبات'],['account','حسابي']]:role==='sales'?[['orders','طلبات الزبائن'],['cart','المبيعات'],['branches','الأصناف'],...(guest&&!net.cloudEnabled()?[['drivers','السائقون']]:[])]:[];
  target.hidden=!list.length;const active=role==='customer'?view:role==='delivery'?driverView:salesView;
  target.innerHTML=list.map(([k,label])=>`<button data-act="nav" data-id="${k}" type="button" ${active===k?'aria-current="page"':''}>${ico(k)}${esc(label)}${role==='customer'&&k==='cart'&&cart.length?`<span class="count">${cart.length}</span>`:''}</button>`).join('');
 }
@@ -158,6 +162,9 @@ function salesData(list){
 }
 function salesDashboard(selection){
  const hero=(label,help)=>`<header class="dash-hero"><h1>${label}</h1><p>${help}</p></header>`;
+ if(salesView==='drivers')return `<section class="section">${hero('إدارة السائقين','أضف السائقين وعدّل أسماءهم وتوفّرهم حسب الفرع.')}${branchForm()}${driverManagement(staffContext())}</section>`;
+ if(salesView==='branches'&&!staffCan('menu'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
+ if(salesView==='cart'&&!staffCan('reports'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  if(salesView==='branches')return `<section class="section">${hero('أصناف الفروع','شوف المنيو والسعر والمخزون التجريبي حسب الفرع.')}${branchForm()}
  ${branch?`<div class="grid">${db.products.map(p=>`<article class="box"><h3>${esc(p.name)}</h3><span class="tag">${esc(p.category)}</span><p class="gap">${money(db.prices[branch]?.[p.id]??p.price)} · ${(db.stock[branch]?.[p.group]??0)>=p.units?'متاح':'غير متاح'}</p></article>`).join('')}</div>`:'<p class="notice">اختار فرعاً لإظهار الأصناف.</p>'}</section>`;
  if(salesView==='cart'){
@@ -168,15 +175,17 @@ function salesDashboard(selection){
   <div class="row between gap"><h2>المبيعات حسب الصنف</h2><button data-act="xlsx" ${r.orders.length?'':'disabled'}>تصدير Excel</button></div>
   <div class="report-grid"><div class="report-row report-head"><span>الصنف</span><span>الكمية</span><span>القيمة قبل الخصم</span></div>${r.summary.map(x=>`<div class="report-row"><strong>${esc(x.name)}</strong><b>${x.qty}</b><span>${money(x.total)}</span></div>`).join('')||'<p class="notice">ما في مبيعات مسلّمة بهاليوم.</p>'}</div></section>`;
  }
+ if(!staffCan('orders'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  const queue=selection.filter(x=>!['done','canceled','cancelled'].includes(x.status));
  return `<section class="section">${hero('طلبات الزبائن','شوف الوجبات والكميات والملاحظات قبل ما تبدأ التحضير.')}${branchForm()}${kpis(selection)}<div class="panels gap">${queue.slice().reverse().map(orderCard).join('')||'<p class="notice">ما في طلبات قيد العمل. جرّب طلباً من واجهة الزبائن.</p>'}</div></section>`;
 }
 function driverDashboard(selection){
  const mine=selection.filter(x=>x.type==='delivery'&&['assigned','done'].includes(x.status)),done=mine.filter(x=>x.status==='done'&&dateKey(x.deliveredAt||x.at)===currentDay()),pending=mine.filter(x=>x.status==='assigned');
  const pay=done.reduce((a,x)=>a+(x.driverPay||0),0),cash=done.reduce((a,x)=>a+x.price,0);
+ if(!staffCan(driverView==='account'?'earnings':'orders'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  if(driverView==='account')return `<section class="section"><header class="dash-hero"><h1>حسابي</h1><p>أجرة السائق ومبالغ الطلبات منفصلين.</p></header><div class="kpis"><div class="box">أجرتي المسجلة اليوم<strong>${money(pay)}</strong></div><div class="box">كاش الطلبات المقبوض<strong>${money(cash)}</strong></div></div><p class="notice">تجريبي فقط. ما في صرف راتب أو دفع من الموقع.</p></section>`;
  if(driverView==='orders')return `<section class="section"><header class="dash-hero"><h1>طلبات التوصيل</h1><p>العنوان والمبلغ والأصناف على نفس البطاقة.</p></header>${branchForm()}<div class="panels gap">${pending.map(orderCard).join('')||'<p class="notice">ما في طلب جديد مسند للسائق.</p>'}</div></section>`;
- return `<section class="section"><header class="dash-hero"><h1>الرئيسية · التوصيل</h1><p>طلبات اليوم حسب الفرع.</p></header>${branchForm()}<div class="kpis"><div class="box">طلبات جديدة<strong>${pending.length}</strong></div><div class="box">تم توصيله اليوم<strong>${done.length}</strong></div><div class="box">أجرة اليوم<strong>${money(pay)}</strong></div></div><h2 class="gap">ملخّص الفروع</h2><div class="report-grid"><div class="report-row report-head"><span>الفرع</span><span>المسلّم اليوم</span><span>أجرة السائق</span></div>${[...new Set(done.map(x=>x.branch))].map(id=>{const x=done.filter(q=>q.branch===id);return `<div class="report-row"><strong>${esc(branchBy(id)?.name)}</strong><b>${x.length}</b><span>${money(x.reduce((n,o)=>n+(o.driverPay||0),0))}</span></div>`}).join('')||'<p class="notice">لا توصيلات مسلّمة اليوم.</p>'}</div><div class="panels gap">${pending.map(orderCard).join('')}</div></section>`;
+ return `<section class="section"><header class="dash-hero"><h1>الرئيسية · التوصيل</h1><p>طلبات اليوم حسب الفرع.</p></header>${branchForm()}<div class="kpis"><div class="box">طلبات جديدة<strong>${pending.length}</strong></div><div class="box">تم توصيله اليوم<strong>${done.length}</strong></div>${staffCan('earnings')?`<div class="box">أجرة اليوم<strong>${money(pay)}</strong></div>`:''}</div><h2 class="gap">ملخّص الفروع</h2><div class="report-grid"><div class="report-row report-head"><span>الفرع</span><span>المسلّم اليوم</span><span>أجرة السائق</span></div>${[...new Set(done.map(x=>x.branch))].map(id=>{const x=done.filter(q=>q.branch===id);return `<div class="report-row"><strong>${esc(branchBy(id)?.name)}</strong><b>${x.length}</b><span>${money(x.reduce((n,o)=>n+(o.driverPay||0),0))}</span></div>`}).join('')||'<p class="notice">لا توصيلات مسلّمة اليوم.</p>'}</div><div class="panels gap">${pending.map(orderCard).join('')}</div></section>`;
 }
 
 function branchForm(){return `<label class="field">الفرع<select class="ctrl" data-change="branch">${opts()}</select></label>`}
@@ -187,16 +196,16 @@ function orderCard(o){
  const labels={accepted:'قبول وطباعة',ready:o.type==='delivery'?'جاهز للتوصيل':'جاهز للاستلام',assigned:'إسناد للسائق',done:'تم التسليم وقبض الكاش'};
  const address=o.destination===demoDest?'ساحة العباسيين، دمشق':o.destination;
  const map=lookupMap(true,o.pin,address),tel=phoneValue(o.contactPhone||o.contact_phone);
- return `<article class="box order"><div class="row between"><h3>طلب #${esc(o.id)}</h3><span class="tag">${status(o.status)}</span></div><small>${esc(branchBy(o.branch)?.name)} · ${esc(o.time==='الآن'?clockText(o.at):o.time)} · ${o.type==='pickup'?'استلام':'توصيل'}</small>${(guest||net.showcaseMode)&&o.order_note?`<p class="notice">ملاحظة الطلب: ${esc(o.order_note)}</p>`:''}<div>${o.lines.map(l=>`<p>${esc(l.name)} × ${l.qty} ${l.note?'· '+esc(l.note):''}</p>`).join('')}</div><b class="price">المطلوب قبضه: ${money(o.price)}</b>${o.destination?`<p>عنوان التوصيل: ${esc(o.destination)}</p>`:''}${role==='delivery'?`<small>أجرتك للطلب: ${o.driverPay?money(o.driverPay):'غير محددة'}</small>`:''}<div class="row">${next?`<button data-act="advance" data-id="${esc(o.id)}" data-next="${next}">${labels[next]}</button>`:''}
-  ${role==='delivery'&&map?`<a class="btn sec" href="${esc(map.href)}" target="_blank" rel="noopener">${map.confirmed?'بدء التوجيه إلى الدبوس':'ابحث عن العنوان على Google Maps'}</a>`:''}
- ${['sales','delivery'].includes(role)?(tel&&!(guest||net.showcaseMode)?`<a class="btn sec" href="tel:${esc(tel)}" aria-label="اتصل بالزبون لهذا الطلب">اتصل بالزبون</a>`:(guest||net.showcaseMode)?`<button class="sec" type="button" data-act="demo-contact" data-id="${esc(o.id)}">اتصل بالزبون</button>`:'<small class="dim">لا يوجد رقم للاتصال بالزبون.</small>'):''}
- ${role==='sales'||role==='admin'?`<button class="sec" type="button" data-act="receipt" data-id="${esc(o.id)}">الفاتورة</button>`:''}</div>${staffOrderExtras(o,staffContext())}</article>`;
+ return `<article class="box order"><div class="row between"><h3>طلب #${esc(o.id)}</h3><span class="tag">${status(o.status)}</span></div><small>${esc(branchBy(o.branch)?.name)} · ${esc(o.time==='الآن'?clockText(o.at):o.time)} · ${o.type==='pickup'?'استلام':'توصيل'}</small>${(guest||net.showcaseMode)&&o.order_note?`<p class="notice">ملاحظة الطلب: ${esc(o.order_note)}</p>`:''}<div>${o.lines.map(l=>`<p>${esc(l.name)} × ${l.qty} ${l.note?'· '+esc(l.note):''}</p>`).join('')}</div><b class="price">المطلوب قبضه: ${money(o.price)}</b>${o.destination?`<p>عنوان التوصيل: ${esc(o.destination)}</p>`:''}${role==='delivery'&&staffCan('earnings',o.branch)?`<small>أجرتك للطلب: ${o.driverPay?money(o.driverPay):'غير محددة'}</small>`:''}<div class="row">${next&&staffCan(role==='delivery'?'complete':'process',o.branch)?`<button data-act="advance" data-id="${esc(o.id)}" data-next="${next}">${labels[next]}</button>`:''}
+  ${role==='delivery'&&map&&staffCan('map',o.branch)?`<a class="btn sec" href="${esc(map.href)}" target="_blank" rel="noopener">${map.confirmed?'بدء التوجيه إلى الدبوس':'ابحث عن العنوان على Google Maps'}</a>`:''}
+ ${['sales','delivery'].includes(role)&&staffCan('contact',o.branch)?(tel&&!(guest||net.showcaseMode)?`<a class="btn sec" href="tel:${esc(tel)}" aria-label="اتصل بالزبون لهذا الطلب">اتصل بالزبون</a>`:(guest||net.showcaseMode)?`<button class="sec" type="button" data-act="demo-contact" data-id="${esc(o.id)}">اتصل بالزبون</button>`:'<small class="dim">لا يوجد رقم للاتصال بالزبون.</small>'):''}
+ ${(role==='sales'||role==='admin')&&staffCan('print',o.branch)?`<button class="sec" type="button" data-act="receipt" data-id="${esc(o.id)}">الفاتورة</button>`:''}</div>${staffOrderExtras(o,staffContext())}</article>`;
 }
 function invoiceOptions(o){return {branchName:branchBy(o.branch)?.name,role};}
 function invoiceOrder(o){return {...o,deliveryFee:o.deliveryFee??o.delivery_fee??o.pricing?.deliveryFee??0,discount:o.discount??Math.round((o.sub||0)*(o.pricing?.discountRate||0)),creditsUsed:o.creditsUsed??o.pricing?.used??0};}
 function printReceipt(o){invoicePrint(invoiceOrder(o),invoiceOptions(o));}
-function invoicesForMe(){return role==='customer'?db.orders.filter(o=>o.profile===profile):staffOrders(staffContext());}
-function showInvoice(id){const o=invoicesForMe().find(x=>x.id===id);if(!o)return;pop('<h2 id="modal-heading">'+(role==='customer'?'فاتورة طلبك':'عرض الفاتورة')+'</h2>'+receiptMarkup(invoiceOrder(o),invoiceOptions(o))+(role==='customer'?'':'<button type="button" data-act="receipt-print" data-id="'+esc(o.id)+'">اطبع الفاتورة</button>'));}
+function invoicesForMe(){return role==='customer'?db.orders.filter(o=>o.profile===profile):staffCan('orders')?staffOrders(staffContext()):[];}
+function showInvoice(id){const o=invoicesForMe().find(x=>x.id===id);if(!o||(role!=='customer'&&!staffCan('print',o.branch)))return;pop('<h2 id="modal-heading">'+(role==='customer'?'فاتورة طلبك':'عرض الفاتورة')+'</h2>'+receiptMarkup(invoiceOrder(o),invoiceOptions(o))+(role==='customer'?'':'<button type="button" data-act="receipt-print" data-id="'+esc(o.id)+'">اطبع الفاتورة</button>'));}
 function addInline(id,el){
  const p=shopItems().find(x=>x.id===id);if(!p)return;
  const line=refreshed.inlineLine(el);if(!line)return;
@@ -209,12 +218,12 @@ function addInline(id,el){
 }
 async function advance(id,next){
  const o=staffOrders(staffContext()).find(x=>x.id===id), allowed=role==='sales'?{new:'accepted',accepted:'ready',ready:o?.type==='delivery'?'assigned':'done'}:role==='delivery'?{assigned:'done'}:{};
- if(!o||allowed[o.status]!==next)return;
- if(net.cloudEnabled()){try{await net.rpc('sham_advance',{p_order:Number(id),p_next:next});await refreshCloud();render();if(next==='accepted')printReceipt(o)}catch(e){alert(e.message)}return;}
+ if(!o||allowed[o.status]!==next||!staffCan('orders',o.branch)||!staffCan(role==='delivery'?'complete':'process',o.branch))return;
+ if(net.cloudEnabled()){try{await net.rpc('sham_advance',{p_order:Number(id),p_next:next});await refreshCloud();render();if(next==='accepted'&&staffCan('print',o.branch))printReceipt(o)}catch(e){alert(e.message)}return;}
  if(next==='assigned'){if(!assignReady(o,db,o.branch)){alert('ما في سائق متاح حالياً؛ الطلب محفوظ بانتظار السائق.');return}}
  else {o.status=next; if(next==='ready'){o.readyAt=new Date().toISOString();if(o.type==='delivery')assignReady(o,db,o.branch);}
  if(next==='done'){o.deliveredAt=new Date().toISOString();if(role==='delivery')assignWaiting(o.branch,db);}}
- if(!await save())return;render();if(next==='accepted')printReceipt(o)
+ if(!await save())return;render();if(next==='accepted'&&staffCan('print',o.branch))printReceipt(o)
 }
 async function remoteStaff(kind,o,input){
  if(kind==='cancel')await net.rpc('sham_cancel',{p_order:Number(o.id),p_reason:input.reason});
@@ -234,10 +243,11 @@ function render(){
  if(net.cloudEnabled()&&remoteError)app.insertAdjacentHTML('afterbegin','<p class="notice" role="status">'+esc(remoteError)+'</p>');
  if(net.cloudEnabled()&&role==='delivery'&&staffAccount)app.insertAdjacentHTML('beforeend','<button class="sec" data-act="cloud-available">'+(staffAccount.available?'وقف استقبال الطلبات':'أنا متاح للتوصيل')+'</button>');
  if(net.cloudEnabled()&&(role==='customer'||staffAccount))app.insertAdjacentHTML('beforeend',net.who()?'<button class="sec" data-act="cloud-logout">تسجيل الخروج</button>':'<button class="sec" data-act="cloud-login">تسجيل الدخول للطلب</button>');
- if(guest&&cashierFinance)app.insertAdjacentHTML('beforeend','<div data-guest-finance-anchor></div>');
+ if(guest&&cashierFinance&&salesView==='cart'&&staffCan('reports'))app.insertAdjacentHTML('beforeend','<div data-guest-finance-anchor></div>');
  if(cf||tracking||cashierFinance){const relevant=invoicesForMe();cf?.update(relevant,branch);tracking?.update(relevant);cashierFinance?.update(relevant,branch);}$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=guest?(roomEnabled?'غرفة عرض مشتركة بين الأجهزة • بيانات تدريبية فقط.':'عرض بلا حساب • البيانات التدريبية مشتركة بين تبويبات نفس المتصفح فقط.'):net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
 document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEnabled()||staffAccount)&&staffClick(e,staffContext()))return;const el=e.target.closest('[data-act]');if(!el)return;const id=el.dataset.id;switch(el.dataset.act){
  case 'nav':if(role==='customer')setView(id);else{if(role==='delivery')driverView=id;else if(role==='sales')salesView=id;render();window.scrollTo({top:0,behavior:'instant'})}break;
+ case 'scroll-menu':document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;
  case 'go-menu':if(!branch)setView('branches');else document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});break;
  case 'ops-theme':setMode(displayMode()==='dark'?'light':'dark');chrome.toolbar(branch);document.querySelector('[data-act=ops-theme]')?.focus();break;
  case 'ops-support':pop(supportList(branches));break;
@@ -248,12 +258,12 @@ document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEna
  case 'pin-confirm':{const p=orderMap.confirm();if(p)checkoutPin=p;break;}
  case 'pin-clear':checkoutPin=null;orderMap.clear();break;
  case 'receipt':showInvoice(id);break;
- case 'receipt-print':{const o=invoicesForMe().find(x=>x.id===id);if(role!=='customer'&&o)printReceipt(o);break;}
- case 'demo-contact':{const o=invoicesForMe().find(x=>x.id===id);if(['sales','delivery'].includes(role)&&(guest||net.showcaseMode)&&o)pop('<h2 id="modal-heading">اتصال بالزبون</h2><p>طلب #'+esc(o.id)+'</p><p class="notice">هذا طلب تدريبي بلا رقم حقيقي. عند التشغيل الفعلي زر الاتصال يفتح هاتف الزبون المسجّل مع الطلب.</p>');break;}
+ case 'receipt-print':{const o=invoicesForMe().find(x=>x.id===id);if(role!=='customer'&&o&&staffCan('print',o.branch))printReceipt(o);break;}
+ case 'demo-contact':{const o=invoicesForMe().find(x=>x.id===id);if(['sales','delivery'].includes(role)&&(guest||net.showcaseMode)&&o&&staffCan('contact',o.branch))pop('<h2 id="modal-heading">اتصال بالزبون</h2><p>طلب #'+esc(o.id)+'</p><p class="notice">هذا طلب تدريبي بلا رقم حقيقي. عند التشغيل الفعلي زر الاتصال يفتح هاتف الزبون المسجّل مع الطلب.</p>');break;}
  case 'basket':basket();break;case 'basket-branch':if(carts[id]?.length){useCart(id);render();basket()}break;
  case 'cloud-available':if(role==='delivery'&&staffAccount){try{await net.rpc('sham_driver_available',{p_available:!staffAccount.available});await refreshCloud();render()}catch(e){alert(e.message)}}break;
  case 'cloud-login':loginBox();break;case 'cloud-logout':await tracking?.stop(); await net.signOut();staffAccount=null;db.orders=[];profile=readProfile();chrome.clear();render();break;
- case 'xlsx':if(role==='sales'){const r=salesData(staffOrders(staffContext()));if(r.orders.length)downloadSalesXlsx(r);}break;
+ case 'xlsx':if(role==='sales'&&staffCan('reports')){const r=salesData(staffOrders(staffContext()));if(r.orders.length)downloadSalesXlsx(r);}break;
  case 'close':if(net.showcaseMode)reopenCheckoutAfterLogin=false;modal.close();break;case 'branch':pick(id);break;case 'gps':locate();break;case 'gps-demo':{const points=[{...branchBy('baghdad'),lat:33.510,lon:36.300},{...branchBy('sadat'),lat:33.512,lon:36.302}];suggest=nearest(points,{lat:33.5119,lon:36.3021});gpsMsg='محاكاة فقط، ما استخدمنا موقعك: الأقرب بالإحداثيات الوهمية '+suggest.b.name;render();break;}case 'invite':if(cf&&!guest)void cf.invite();else invite();break;
  case 'copy':try{await navigator.clipboard.writeText(id);el.textContent='اننسخ الرابط'}catch{modal.querySelector('input').select()};break;
  case 'chat':chat();break;case 'ask':chatOut=id==='nutrition'?'ما في قيم غذائية معتمدة بهالنسخة.':shopItems().filter(x=>x.badge===(id==='new'?'جديد':'شائع')).map(x=>x.name).join('، ')||'ما في أصناف موسومة بهالخانة للفرع حالياً.';chat();break;

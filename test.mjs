@@ -16,3 +16,21 @@ test('discounts do not stack and apply before delivery; credits cannot create ne
  a.equal(breakdown([{price:90000,qty:1}],CONFIG,3,false,false,false,200000).total,0);
 });
 test('the preview can accept 15 shawarma sandwiches in a single line',()=>{const d=seed();a.ok(d.stock.baghdad.wrap>=15);a.equal(d.prices.baghdad.wrap,18000)});
+import {demoAllowed} from './dist/demo-permissions.js';
+import {staffDrivers,assignReady} from './dist/staff-refresh.js';
+test('showroom role permissions are independent per branch and role',()=>{
+ const settings={permissions:{baghdad:{sales:{drivers:false,contact:false},delivery:{complete:false}}}};
+ a.equal(demoAllowed(settings,'baghdad','sales','drivers'),false);
+ a.equal(demoAllowed(settings,'sadat','sales','drivers'),true);
+ a.equal(demoAllowed(settings,'baghdad','delivery','complete'),false);
+ a.equal(demoAllowed(settings,'baghdad','sales','process'),true);
+ a.equal(demoAllowed(settings,'baghdad','sales','unknown'),false);
+});
+test('cashier-managed driver roster remains isolated and participates in assignment',()=>{
+ const d=seed();d.driverRoster={baghdad:[{id:'baghdad-new',name:'مندوب تجريبي',available:true}]};
+ a.deepEqual(staffDrivers(d,'baghdad').map(x=>x.id),['baghdad-new']);
+ a.equal(staffDrivers(d,'sadat').length,3);
+ const o={id:'test',branch:'baghdad',type:'delivery',status:'ready',at:new Date().toISOString()};
+ d.orders.push(o);a.equal(assignReady(o,d)?.id,'baghdad-new');a.equal(o.status,'assigned');
+ d.driverAvailability={'baghdad-new':false};a.equal(staffDrivers(d,'baghdad')[0].available,false);
+});

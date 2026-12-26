@@ -1,0 +1,74 @@
+/* A bold, clean restaurant identity inspired by color-blocked storefronts.
+   Existing brand artwork, data, and workflow remain unchanged. */
+:root{--sham-accent:#c92528;--sham-ember:#fa7528;--sham-deep:#271419;--sham-rounded:24px}
+body[data-role] .mast{border-bottom:1px solid #e8d8d1;box-shadow:none}
+body[data-role=customer]>.mast .brand img{width:63px;height:36px;border-radius:8px;object-fit:contain}
+body[data-role=customer]>.mast .brand{font-weight:900}
+body[data-role=customer]>.wrap#app{width:min(1120px,calc(100% - 32px))}
+body[data-role=customer] .sc-head{padding-bottom:8px}
+body[data-role=customer] .sc-searchbox{border-radius:16px;box-shadow:0 3px 0 #e7d4ca}
+body[data-role=customer] .sc-searchbox input{font-size:.96rem}
+.sc-banner{grid-template-columns:1fr 1.05fr;border:1px solid #a72528;border-radius:32px;overflow:hidden;background:linear-gradient(130deg,#d73532,#9c1621);box-shadow:0 5px 0 #9e2327b3,0 16px 35px #65141b17}
+.sc-banner-copy{align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(23px,3.8vw,48px);background:transparent}
+.sc-banner-copy .sc-label{display:table;background:#35151be8;color:#ffd2af;border-radius:999px;padding:4px 12px;font-weight:800;font-size:.73rem}
+.sc-banner-copy h1{font-size:clamp(2rem,4.4vw,3.7rem);font-weight:900;letter-spacing:-.02em;line-height:1.2;color:#fff4ea;min-height:2.4em;margin:8px 0 2px}
+.sc-banner-copy p:not(.sc-label){font-size:clamp(.85rem,2vw,1.04rem);font-weight:500;line-height:1.8}
+.sham-hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 5px}
+.sc-banner-copy .sham-hero-actions button{background:#ff7627;color:#28120a;font-weight:900;font-size:.9rem;min-height:44px;padding:10px 19px;border:0;border-radius:17px;box-shadow:0 4px 0 #9e3513;display:flex;align-items:center;justify-content:center;gap:7px;transition:transform .19s,box-shadow .19s}
+.sc-banner-copy .sham-hero-actions .sham-menu-jump{background:#2c151a;color:#fff8f1;box-shadow:0 4px 0 #180d11}
+.sc-banner-copy .sham-hero-actions button:active{transform:translateY(3px);box-shadow:none}
+.sc-banner-photo{min-height:220px;background:#a61921}
+.sc-banner-photo>img{object-fit:cover;animation:none}
+.sc-banner-photo::after{background:linear-gradient(270deg,#b721282c,transparent 35%)}
+.sham-marquee{overflow:hidden;margin:22px 0 21px;border-radius:100px;background:#30171c;color:#ffaf63;padding:9px 0;border:1px solid #b75a454b;font-size:.79rem;font-weight:900;white-space:nowrap;box-shadow:0 3px 0 #0002}
+.sham-marquee>div{display:flex;align-items:center;width:max-content;gap:0;animation:sham-marquee-flow 24s linear infinite}
+.sham-marquee span{display:inline-flex;gap:22px;align-items:center;padding-inline:11px 20px}
+.sham-marquee span::after{content:"•";color:#ec5839;padding-inline-start:8px}
+@keyframes sham-marquee-flow{from{transform:translateX(0)}to{transform:translateX(33.333%)}}
+.sc[data-sham-searching=true] .sham-marquee{display:none}
+.sc-menu{scroll-margin-top:100px}
+.sc-heading h2{font-weight:900;letter-spacing:-.02em}
+.sc-branch-card,.sc-item{border-radius:23px;border:1px solid #e6d9d4;box-shadow:0 3px 0 #ddc5bc66!important;overflow:hidden}
+.sc-branch-card:hover,.sc-item:hover{box-shadow:0 6px 18px #52241b20!important}
+.sc-cat-list button{border:1px solid transparent;border-radius:999px;padding:9px 15px;font-weight:800}
+.sc-cat-list button[aria-pressed=true]{background:#c92528;color:white;border-color:#a51b24;border-bottom:3px solid #871720}
+.sc-add{background:#c92528;border:0;border-radius:13px;font-weight:900;box-shadow:0 3px 0 #94151d}
+body[data-role] #app-nav{border-radius:23px;background:#fff9f3e8;padding:5px 6px}
+body[data-role] #app-nav button{min-width:0;font-weight:800}
+body[data-role=customer] #app-nav button[data-id=cart]{background:#fb7629;color:#2a1308;box-shadow:0 4px 0 #9f3719;transform:translateY(-7px);border:1px solid #ffbd92;border-radius:16px}
+body[data-role=customer] #app-nav button[data-id=cart][aria-current=page]{background:#b91e24;color:#fff;box-shadow:0 4px 0 #79121b}
+body[data-role=customer] #app-nav button[data-id=cart] svg{filter:none}
+body:is([data-role=sales],[data-role=delivery]) .mast{background:#fffbf6e8;color:#332025}
+body:is([data-role=sales],[data-role=delivery]) .mast .brand{color:#291c1e}
+body:is([data-role=sales],[data-role=delivery]) .staff-original .dash-hero{background:linear-gradient(135deg,#c92528,#8d1620 85%);border-radius:26px;box-shadow:0 4px 0 #81161b}
+.staff-panel,.staff-driver-box,.staff-original .box{border-radius:20px!important;box-shadow:0 3px 0 #e2c9bd70!important}
+.staff-driver-add{margin:0 0 16px;min-height:45px;padding:9px 18px;background:#c92528;color:#fff;border-radius:14px;box-shadow:0 3px 0 #94151d}
+.staff-roster article>.sec{margin-top:10px;width:100%}
+html[data-motion-admin] main>header{border-radius:28px;background:linear-gradient(125deg,#c92528,#4a171e 83%);box-shadow:0 5px 0 #6f1b1e}
+html[data-motion-admin] .motion-admin-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+html[data-motion-admin] .motion-admin-tabs button{font-weight:800;font-size:clamp(.75rem,2.1vw,.94rem);padding:11px 4px}
+.permission-section{border:1px solid #a16d6755;border-radius:16px;padding:8px 12px;margin:14px 0;min-width:0}
+.permission-section legend{color:#ffb58a;font-weight:800;padding:0 8px}
+.permission-row{display:flex!important;align-items:center;justify-content:space-between;gap:18px;padding:8px 0;border-bottom:1px solid #ffffff0f;cursor:pointer}
+.permission-row:last-child{border:0}
+html[data-motion-admin] .permission-row input{appearance:none;display:inline-block;flex:none;width:42px;height:24px;border:1px solid #936966;border-radius:99px;background:#493239;padding:0;margin:0;position:relative;cursor:pointer}
+.permission-row input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#cdbebb;transition:transform .2s}
+html[data-motion-admin] .permission-row input:checked{background:#d13832;border-color:#fd9979}
+.permission-row input:checked::after{transform:translateX(18px);background:#fff}
+html[data-motion-admin] .permission-row input:focus-visible{outline:2px solid #ffb789;outline-offset:3px}
+html[data-sham-theme=dark] body[data-role] .mast{background:#21191df0;color:#ffe9dd;border-color:#6a4038}
+html[data-sham-theme=dark] body:is([data-role=sales],[data-role=delivery]) .mast .brand{color:#fff3ec}
+html[data-sham-theme=dark] body[data-role] #app-nav{background:#27191ded;border-color:#80504f80}
+html[data-sham-theme=dark] body[data-role] :is(.staff-panel,.staff-driver-box,.staff-original .box,.sc-item,.sc-branch-card){box-shadow:0 3px 0 #11090a86!important;border-color:#754a41}
+@media(max-width:680px){
+ .sc-banner{grid-template-columns:minmax(0,1fr);border-radius:27px}
+ .sc-banner-copy{padding:21px 20px 19px}
+ .sc-banner-copy h1{font-size:clamp(1.95rem,7.3vw,2.65rem);min-height:2.4em}
+ .sc-banner-copy p:not(.sc-label){font-size:.86rem;line-height:1.65}
+ .sc-banner-photo{min-height:0;aspect-ratio:1.75}
+ .sham-hero-actions{gap:9px;justify-content:flex-start}
+ .sc-banner-copy .sham-hero-actions button{font-size:.82rem;padding:10px 14px}
+ .sham-marquee{margin:19px 0 23px}
+}
+@media(prefers-reduced-motion:reduce){.sham-marquee>div{animation:none}.permission-row input::after{transition:none}}
+@media print{.sham-marquee,.motion-admin-tabs{display:none!important}}
