@@ -16,28 +16,24 @@ export function initCustomer({net,base,pop}){
  let account=null, branchId='', orders=[], notices=[], seen=[], offers=[], lastRequest=0, inflight=null, reload=false, error=false, audio, generation=0, intent=0, splash;
  function state(){document.body.classList.toggle('sham-cf-muharram',prefs.muharram);write(prefix+'prefs',prefs)}
  state();
- function sound(fire=false, force=false){
-  if(!prefs.sound&&!force)return;
+ function sound(){
+  if(!prefs.sound)return;
   try{
    const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
    audio ||=new Audio();const a=audio;
    if(a.state==='suspended')void a.resume().catch(()=>{});
    const t=a.currentTime,g=a.createGain();g.connect(a.destination);g.gain.setValueAtTime(.0001,t);
-   g.gain.exponentialRampToValueAtTime(fire?.065:.025,t+.024);g.gain.exponentialRampToValueAtTime(.0001,t+(fire?.53:.095));
-   if(fire){
-    const len=Math.floor(a.sampleRate*.55),b=a.createBuffer(1,len,a.sampleRate),x=b.getChannelData(0);
-    for(let i=0;i<len;i++){const n=Math.random()*2-1;x[i]=n*(.14+(Math.random()<.014?.6:0))}
-    const s=a.createBufferSource(),f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=2700;s.buffer=b;s.connect(f);f.connect(g);s.start(t);
-   }else{const s=a.createOscillator();s.type='sine';s.frequency.setValueAtTime(675,t);s.frequency.exponentialRampToValueAtTime(510,t+.095);s.connect(g);s.start(t);s.stop(t+.098)}
+   g.gain.exponentialRampToValueAtTime(.025,t+.024);g.gain.exponentialRampToValueAtTime(.0001,t+.095);
+   const s=a.createOscillator();s.type='sine';s.frequency.setValueAtTime(675,t);s.frequency.exponentialRampToValueAtTime(510,t+.095);s.connect(g);s.start(t);s.stop(t+.098);
   }catch{}
  }
  function openSplash(){
   try{if(sessionStorage.getItem(prefix+'intro'))return;sessionStorage.setItem(prefix+'intro','1')}catch{}
   splash=document.createElement('dialog');splash.className='sham-cf-intro';splash.setAttribute('aria-labelledby','sham-cf-intro-label');
   const logo=new URL(base+'media/brand.jpg',document.baseURI);
-  splash.innerHTML='<div class="sham-cf-embers" aria-hidden="true"></div><img src="'+e(logo.href)+'" alt=""><h1 id="sham-cf-intro-label">مأكولات الشام</h1><p>من قلب الشام، لصحنك</p><div class="sham-cf-intro-buttons"><button type="button" data-cf="fire" aria-label="شغّل صوت الجمر">صوت الجمر</button><button type="button" data-cf="skip">تخطّي</button></div>';
+  splash.innerHTML='<div class="sham-cf-embers" aria-hidden="true"></div><img src="'+e(logo.href)+'" alt="شعار مأكولات الشام"><h1 id="sham-cf-intro-label">مأكولات الشام</h1>';
   document.body.append(splash);if(splash.showModal)splash.showModal();else splash.setAttribute('open','');
-  splash.addEventListener('close',closeSplash,{once:true});setTimeout(closeSplash,3000)
+  splash.addEventListener('close',closeSplash,{once:true});setTimeout(closeSplash,reduce.matches?650:1800)
  }
  function closeSplash(){if(!splash)return;const x=splash;splash=null;if(x.open&&x.close)x.close();x.remove()}
  openSplash();
@@ -96,7 +92,7 @@ export function initCustomer({net,base,pop}){
  document.addEventListener('click',ev=>{
   const b=ev.target.closest?.('button');
   if(!ev.isTrusted||!b||b.disabled)return;
-  const k=b.dataset.cf;if(k==='fire'){sound(true,true);return}if(k==='skip'){closeSplash();return}
+  const k=b.dataset.cf;
   if(k!=='sound')sound();
   if(!k)return;
   if(k==='inbox'){

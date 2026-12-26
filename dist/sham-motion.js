@@ -10,12 +10,59 @@ function cards(root){
  if(!root)return;
  [...root.querySelectorAll('.sc-item,.sc-branch-card,.staff-original .order,.staff-panel')].filter(el=>el.getBoundingClientRect().top<innerHeight+120).slice(0,8).forEach((el,i)=>enter(el,'card',i*32));
 }
+// Keep each phrase stable through order-polling renders. Only decorative text changes.
+const phraseSets={
+ customer:['شو عبالك تاكل اليوم؟','الطعم الأصيل','لذّة الطعم الشامي','من قلب الشام لصحنك'],
+ sales:['كل طلب إله حكاية','من المطبخ للزبون','خدمة بتنظّم يومك','كل التفاصيل بمكان واحد'],
+ delivery:['من باب لباب','كل طلب بوقته','طريقك واضح','خدمة بتوصل للكل'],
+ ops:['كل الفروع بنظرة واحدة','الطعم الأصيل بكل فرع','إدارة أوضح، خدمة أفضل','كل التفاصيل بإيدك']
+};
+let phraseIndex=0;
+function dynamicRole(){return document.documentElement.hasAttribute('data-motion-admin')?'ops':document.body.dataset.role}
+function phraseNow(){const values=phraseSets[dynamicRole()];return values?.[phraseIndex%values.length]||''}
+function decorateDynamic(){
+ const role=dynamicRole(),word=phraseNow();if(!word)return;
+ const app=document.getElementById('app');
+ let target;
+ if(role==='customer'){
+  const home=app?.querySelector('.sc[data-sham-view=home]');if(!home)return;
+  const heading=home.querySelector('.sc-banner-copy h1');
+  if(heading){if(!heading.hasAttribute('data-sham-phrase')){heading.dataset.shamPhrase='';heading.textContent=word;}return;}
+  const menu=home.querySelector('.sc-menu');if(!menu)return;
+  if(!home.querySelector('.sham-dynamic-ribbon'))menu.before(makeRibbon('مأكولات الشام',word));
+  return;
+ }
+ const hero=role==='ops'?document.querySelector('main>header'):app?.querySelector('.dash-hero');
+ if(hero){
+  if(hero.querySelector('[data-sham-phrase]'))return;
+  target=document.createElement('p');target.className='sham-dynamic-subtitle';target.dataset.shamPhrase='';target.textContent=word;hero.append(target);return;
+ }
+ const shell=app?.querySelector('.staff-shell');
+ if(shell&&!shell.querySelector('.sham-dynamic-ribbon'))shell.prepend(makeRibbon('مأكولات الشام',word));
+}
+function makeRibbon(label,word){
+ const ribbon=document.createElement('div');ribbon.className='sham-dynamic-ribbon';
+ const dot=document.createElement('i');dot.className='motion-dot';dot.setAttribute('aria-hidden','true');
+ const copy=document.createElement('div');copy.className='motion-copy';
+ const kicker=document.createElement('span');kicker.className='motion-kicker';kicker.textContent=label;
+ const phrase=document.createElement('strong');phrase.dataset.shamPhrase='';phrase.textContent=word;
+ copy.append(kicker,phrase);ribbon.append(dot,copy);return ribbon;
+}
+function advancePhrase(){
+ if(reduced.matches||document.hidden)return;
+ phraseIndex++;
+ document.querySelectorAll('[data-sham-phrase]').forEach(el=>{
+  el.textContent=phraseNow();
+  el.animate?.([{opacity:0,transform:'translateY(7px) rotateX(-15deg)'},{opacity:1,transform:'none'}],{duration:500,easing:'cubic-bezier(.22,.85,.25,1)'});
+ });
+}
 function setup(){
  const mesh=document.createElement('div');mesh.className='sham-mesh';mesh.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)mesh.append(document.createElement('i'));document.body.prepend(mesh);
  let app=document.getElementById('app');
  if(app){
   let loaded=false;
   const observer=new MutationObserver(()=>{
+   decorateDynamic();
    if(!loaded&&app.querySelector('.sc,.staff-shell,.dash-hero')){
     loaded=true;requestAnimationFrame(()=>{enter(app);cards(app);});
    }else if(recent&&performance.now()-recent<650){
@@ -31,6 +78,8 @@ function setup(){
    if(button.matches('.sc-add,.sc-plus,[data-sham=fav]'))button.animate([{transform:'scale(.94)'},{transform:'scale(1.07)'},{transform:'none'}],{duration:270,easing:'ease-out'});
   },true);
  }
+ decorateDynamic();
+ if(phraseSets[dynamicRole()])setInterval(advancePhrase,3500);
  const forms=['display','finance','promo'].map(id=>document.getElementById(id));
  if(forms.every(Boolean)&&document.documentElement.hasAttribute('data-motion-admin')){
   const tabbar=document.createElement('div');tabbar.className='motion-admin-tabs';tabbar.setAttribute('role','group');tabbar.setAttribute('aria-label','أقسام الإدارة');

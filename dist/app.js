@@ -8,7 +8,7 @@ import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
 import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js';
 import {makeOrderMap,mapMarkup,lookupMap} from './order-map.js';
 import {downloadSalesXlsx} from './xlsx.js';
-import {initCustomer} from './customer-features.js';
+import {initCustomer} from './customer-features.js?v=dynamic3';
 import {initTracking} from './tracking.js';
 import {initCashierFinance} from './cashier-finance.js';
 const $=s=>document.querySelector(s),role=document.body.dataset.role,base=document.body.dataset.base,app=$('#app'),modal=$('#modal');

@@ -66,3 +66,34 @@ html[data-sham-theme=dark] .sham-mesh i:nth-child(3),html[data-motion-admin] .sh
 #sham-room-block strong{font-size:1.55rem}
 #sham-room-block button{background:#c92528;border:0;color:white;margin:auto;display:inline-block}
 @media print{#sham-room-status,#sham-room-block{display:none!important}}
+/* Dynamic brand atmosphere: noticeable movement, never covering controls. */
+.sham-mesh{background:radial-gradient(ellipse at 60% 0%,#ffede3,#f3e7e2 76%)}
+.sham-mesh i{filter:blur(42px);opacity:.62;animation-duration:8s}
+.sham-mesh i:nth-child(1){animation-duration:8s}
+.sham-mesh i:nth-child(2){animation-duration:10s}
+.sham-mesh i:nth-child(3){opacity:.42;animation-duration:12s}
+html[data-sham-theme=dark] .sham-mesh,html[data-motion-admin] .sham-mesh{background:radial-gradient(ellipse at 65% 0%,#3a1a1b,#100e10 75%)}
+html[data-sham-theme=dark] .sham-mesh i,html[data-motion-admin] .sham-mesh i{opacity:.68}
+html[data-sham-theme=dark] .sham-mesh i:nth-child(3),html[data-motion-admin] .sham-mesh i:nth-child(3){opacity:.42}
+@keyframes sham-drift-one{from{transform:translate3d(0,0,0) scale(.92)}to{transform:translate3d(-105px,115px,0) scale(1.38)}}
+@keyframes sham-drift-two{from{transform:translate3d(0,0,0) scale(1.12)}to{transform:translate3d(125px,-95px,0) scale(.88)}}
+.sham-dynamic-ribbon{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:12px;padding:13px 17px;margin:12px 0;border-radius:20px;color:#fff4ed;background:linear-gradient(112deg,#82131b,#26171a 82%);border:1px solid #ffc0a54b;box-shadow:0 10px 24px #501c1825;min-width:0}
+.sham-dynamic-ribbon::before,.sc-banner::before,.dash-hero::before,html[data-motion-admin] header::before{content:"";position:absolute;inset:-55%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 30% 28%,#ffa1458a,transparent 35%),radial-gradient(ellipse at 73% 80%,#e8403d88,transparent 39%);animation:sham-orbit 12s linear infinite;opacity:.92}
+@keyframes sham-orbit{to{transform:rotate(360deg)}}
+.sham-dynamic-ribbon .motion-dot{flex:none;width:11px;height:11px;border-radius:50%;background:#ffa465;box-shadow:0 0 0 5px #ff8a3633,0 0 18px #ffa465;animation:sham-dot 2s ease-in-out infinite}
+@keyframes sham-dot{50%{box-shadow:0 0 0 9px #ff8a3611,0 0 23px #ff8a36}}
+.sham-dynamic-ribbon .motion-copy{min-width:0}
+.sham-dynamic-ribbon .motion-kicker{display:block;color:#ffcaac;font-size:.73rem;font-weight:700;letter-spacing:.02em}
+.sham-dynamic-ribbon [data-sham-phrase]{display:block;font-size:clamp(1.08rem,4.4vw,1.56rem);font-weight:800;line-height:1.55}
+.sc-banner-copy h1[data-sham-phrase]{min-height:2.24em;display:flex;align-items:center}
+.sc-banner-copy{background:linear-gradient(270deg,#761119dc,#761119ae 82%,#76111900)}
+.sham-dynamic-subtitle{display:table;margin:13px 0 0!important;padding:5px 12px;border-radius:12px;border:1px solid #ffcfb34f;background:#29131a50;color:#ffe1ce;font-size:clamp(.83rem,2.2vw,1rem);font-weight:700;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html[data-motion-admin] header{isolation:isolate}
+body[data-role] .staff-shell>.sham-dynamic-ribbon{grid-column:1/-1}
+body[data-role] .sham-cf-intro{transition:none}
+body[data-role] .sham-cf-intro img{width:142px}
+body[data-role] .sham-cf-intro h1{margin-top:16px;margin-bottom:8px}
+body[data-role] .sham-cf-intro[open]{animation:sham-welcome 1.8s ease-in-out both}
+@keyframes sham-welcome{0%{opacity:0;transform:scale(.97)}16%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){.sham-dynamic-ribbon::before,.sc-banner::before,.dash-hero::before,html[data-motion-admin] header::before,.motion-dot{animation:none!important}.sc-banner-copy h1[data-sham-phrase]{min-height:0}}
+@media print{.sham-dynamic-ribbon,.sham-dynamic-subtitle{display:none!important}}
