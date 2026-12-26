@@ -1,3 +1,4 @@
+import {isWeight,weightQty,qtyLabel,WEIGHT_MIN,WEIGHT_MAX} from './weight.js';
 import {demoAllowed} from './demo-permissions.js';
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lk='sham-demo-driver-selection-v1';
@@ -153,7 +154,7 @@ function adminOrdersPanel(c){
  const list=staffOrders(c).filter(o=>!canceled(o.status)).slice().sort((x,y)=>String(y.at||'').localeCompare(String(x.at||'')));
  const names=new Map(c.branches.map(b=>[b.id,b.name]));
  return '<section class="staff-panel">'+head('تشغيل الفروع','طلبات الزبائن','تابع حالة الطلب من وقت وصوله حتى التسليم.')+adminFilter(c)+
- (list.length?'<div class="staff-admin-orders">'+list.slice(0,40).map(o=>'<article class="staff-feedback"><header><b>طلب #'+e(o.id)+'</b><span class="staff-order-status">'+e(adminStages[o.status]||o.status)+'</span></header><p>'+e(names.get(o.branch)||'')+' · '+e(hour(o.at))+' · '+currency(o.price)+'</p><ul>'+(Array.isArray(o.lines)?o.lines.map(l=>'<li>'+e(l.name)+' × '+e(l.qty)+(l.note?' · '+e(l.note):'')+'</li>').join(''):'')+'</ul>'+staffOrderExtras(o,c)+'</article>').join('')+'</div>':'<p class="staff-empty">لا توجد طلبات ضمن النطاق المختار.</p>')+'</section>';
+ (list.length?'<div class="staff-admin-orders">'+list.slice(0,40).map(o=>'<article class="staff-feedback"><header><b>طلب #'+e(o.id)+'</b><span class="staff-order-status">'+e(adminStages[o.status]||o.status)+'</span></header><p>'+e(names.get(o.branch)||'')+' · '+e(hour(o.at))+' · '+currency(o.price)+'</p><ul>'+(Array.isArray(o.lines)?o.lines.map(l=>'<li>'+e(l.name)+' × '+e(qtyLabel(l))+(l.note?' · '+e(l.note):'')+'</li>').join(''):'')+'</ul>'+staffOrderExtras(o,c)+'</article>').join('')+'</div>':'<p class="staff-empty">لا توجد طلبات ضمن النطاق المختار.</p>')+'</section>';
 }
 function adminPanels(html,c){
  const section=adminView();
@@ -182,7 +183,7 @@ export function enhanceStaff(html,c){
 function orderDetails(o,kind){
  const canEdit=kind==='edit';
  return '<h2 id="modal-heading">'+(canEdit?'تعديل الطلب':'إلغاء الطلب')+' #'+e(o.id)+'</h2><form data-staff-form="'+kind+'" data-id="'+e(o.id)+'" class="staff-edit-form">'+
- (canEdit?o.lines.map((l,i)=>'<fieldset><legend>'+e(l.name)+' × '+e(l.qty)+'</legend>'+(canReprice(o)?'<label class="field">العدد<input class="ctrl" type="number" min="1" max="99" required name="qty-'+i+'" value="'+e(l.qty)+'"></label>':'')+'<label class="field">ملاحظة الصنف<input class="ctrl" maxlength="100" name="note-'+i+'" value="'+e(l.note)+'"></label></fieldset>').join('')+
+ (canEdit?o.lines.map((l,i)=>'<fieldset><legend>'+e(l.name)+' × '+e(qtyLabel(l))+'</legend>'+(canReprice(o)?'<label class="field">العدد<input class="ctrl" type="number" min="'+(isWeight(l)?WEIGHT_MIN:1)+'" max="'+(isWeight(l)?WEIGHT_MAX:99)+'" required name="qty-'+i+'" value="'+e(l.qty)+'"></label>':'')+'<label class="field">ملاحظة الصنف<input class="ctrl" maxlength="100" name="note-'+i+'" value="'+e(l.note)+'"></label></fieldset>').join('')+
  (o.type==='delivery'?'<label class="field">عنوان التوصيل التجريبي<input class="ctrl" name="destination" maxlength="140" value="'+e(o.destination)+'"></label>':'')+
  (canReprice(o)?'<p class="dim">تعديل العدد يعيد حساب المبلغ حسب تسعيرة الطلب الأصلية ويتحقق من المخزون.</p>':'<p class="dim">لهالطلب، التعديل للملاحظات والعنوان؛ الأسعار والكميات تبقى كما هي.</p>'):'<p>رح يتوقف الطلب بدون حذف سجلّه. سبب الإلغاء بينحفظ.</p>')+
  '<label class="field">السبب (إلزامي)<textarea class="ctrl" maxlength="250" minlength="3" name="reason" required placeholder="اكتب سبب '+(canEdit?'التعديل':'الإلغاء')+'"></textarea></label><p class="staff-form-status" aria-live="polite"></p><button>'+(canEdit?'حفظ التعديل':'تأكيد إلغاء الطلب')+'</button></form>';
@@ -234,7 +235,7 @@ export function applyStaffChange(o,kind,input,db){
    const value=input['qty-'+i];
    if(value===undefined||Number(value)===Number(l.qty))continue;
    const qty=Number(value),p=db.products?.find(x=>x.id===l.id);
-   if(!Number.isInteger(qty)||qty<1||qty>99||!p||!stock||!Number.isFinite(Number(stock[p.group])))throw new Error('الكمية غير صالحة أو الصنف غير متاح للتعديل.');
+   if((isWeight(l)?!weightQty(qty):!Number.isInteger(qty)||qty<1||qty>99)||!p||!stock||!Number.isFinite(Number(stock[p.group])))throw new Error('الكمية غير صالحة أو الصنف غير متاح للتعديل.');
    revisions.set(i,qty);deltas.set(p.group,(deltas.get(p.group)||0)+(qty-l.qty)*(Number(p.units)||1));
   }
   for(const [group,delta] of deltas)if(delta>Number(stock[group]))throw new Error('الكمية الإضافية غير متوفرة بمخزون الفرع.');

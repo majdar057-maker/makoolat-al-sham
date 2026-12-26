@@ -1,3 +1,4 @@
+import {isWeight,qtyLabel} from './weight.js';
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=x=>Number.isFinite(Number(x))?Number(x):0;
 const fmt=new Intl.NumberFormat('en',{maximumFractionDigits:2});
@@ -23,7 +24,7 @@ export function receiptMarkup(order,{branchName,role='customer'}={}){
  <header class="sham-receipt-head"><div class="sham-receipt-brand">مأكولات الشام</div><h2>فاتورة طلب <bdi>#${e(order.id)}</bdi></h2><span>${role==='cashier'||role==='sales'?'نسخة المحاسبة':'نسخة الزبون'} · معاينة تجريبية</span></header>
  <dl class="sham-receipt-meta"><div><dt>الفرع</dt><dd>${e(name)}</dd></div><div><dt>تاريخ الطلب</dt><dd>${d&&!Number.isNaN(d.valueOf())?e(dateFmt.format(d)):'غير محدد'}</dd></div><div><dt>الاستلام</dt><dd>${mode}</dd></div>${order.status?`<div><dt>الحالة</dt><dd>${e(status[order.status]||order.status)}</dd></div>`:''}</dl>
  <table class="sham-receipt-grid"><thead><tr><th scope="col">الصنف</th><th scope="col">العدد</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
- <tbody>${b.rows.map(line=>`<tr><th scope="row">${e(line.name)}${line.note?`<small>${e(line.note)}</small>`:''}</th><td><bdi>${fmt.format(line.qty)}</bdi></td><td>${money(line.price)}</td><td>${money(line.total)}</td></tr>`).join('')||'<tr><td colspan="4">ما في أصناف مسجّلة.</td></tr>'}</tbody>
+ <tbody>${b.rows.map(line=>`<tr><th scope="row">${e(line.name)}${line.note?`<small>${e(line.note)}</small>`:''}</th><td><bdi>${e(qtyLabel(line))}</bdi></td><td>${isWeight(line)?money(line.pricePer100??line.price*100)+' / 100 غ':money(line.price)}</td><td>${money(line.total)}</td></tr>`).join('')||'<tr><td colspan="4">ما في أصناف مسجّلة.</td></tr>'}</tbody>
  <tfoot><tr><th scope="row" colspan="3">مجموع الأصناف</th><td>${money(b.subtotal)}</td></tr>
  ${b.delivery?`<tr><th scope="row" colspan="3">أجرة التوصيل</th><td>${money(b.delivery)}</td></tr>`:''}
  ${b.discount?`<tr><th scope="row" colspan="3">الخصم</th><td>− ${money(b.discount)}</td></tr>`:''}

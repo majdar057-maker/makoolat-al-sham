@@ -1,3 +1,5 @@
+import {nutritionEstimate,nutritionTotal,NUTRITION_SOURCE,NUTRITION_NOTE} from './nutrition.js';
+import {WEIGHT_ID,WEIGHT_MIN,WEIGHT_MAX,isWeight,weightQty,qtyLabel} from './weight.js';
 const ESC = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const e = x => String(x ?? '').replace(/[&<>"']/g,k=>ESC[k]);
 const nf=new Intl.NumberFormat('en');
@@ -112,7 +114,7 @@ export function makeCustomer({render,setView}={}){
  const put=x=>{try{localStorage.setItem(key(),JSON.stringify(x))}catch{}};
  const branch=()=>state.branches?.find(b=>String(b.id)===String(state.branch));
  const productList=()=>Array.isArray(state.db?.products)?state.db.products:[];
- const stock=p=>Number(state.db?.stock?.[state.branch]?.[p.group||p.id]??0)>=Number(p.units??1);
+ const stock=p=>Number(state.db?.stock?.[state.branch]?.[p.group||p.id]??0)>=(isWeight(p)?WEIGHT_MIN:Number(p.units??1));
  const prices=p=>state.branch?state.db?.prices?.[state.branch]?.[p.id]:null;
  const myOrders=()=>[...(state.db?.orders||[])].filter(x=>x.profile===state.profile).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
  const logo=()=>asset(state.base,'brand.jpg');
@@ -136,29 +138,42 @@ export function makeCustomer({render,setView}={}){
  }
  const lineDrafts=new Map(), reviewDrafts=new Map();
  const draftKey=id=>String(state.branch||'')+':'+String(id);
- const lineDraft=id=>lineDrafts.get(draftKey(id))||{qty:'1',note:'',open:false};
+ const lineDraft=id=>lineDrafts.get(draftKey(id))||{qty:id===WEIGHT_ID?'100':'1',note:'',open:false};
  function saveLineDraft(id,patch){const d={...lineDraft(id),...patch};lineDrafts.set(draftKey(id),d);return d;}
  function clearInline(id){lineDrafts.delete(draftKey(id));}
  function inlineLine(el){
   const card=el?.closest('.sc-item');if(!card)return null;
   const input=card.querySelector('[data-sham-input="qty"]'),raw=String(input?.value??'').trim();
   const qty=Number(raw),warn=card.querySelector('.sc-item-warning');
-  if(!/^\d+$/.test(raw)||!Number.isSafeInteger(qty)||qty<1||qty>999){
-   if(warn)warn.textContent='اكتب كمية صحيحة من 1 إلى 999.';
+  const weighted=card.dataset.shamLine===WEIGHT_ID;if(!/^\d+$/.test(raw)||(weighted?!weightQty(qty):!Number.isSafeInteger(qty)||qty<1||qty>999)){
+   if(warn)warn.textContent=weighted?'اكتب وزناً صحيحاً من 50 إلى 5000 غرام.':'اكتب كمية صحيحة من 1 إلى 999.';
    input?.focus();return null;
   }
   if(warn)warn.textContent='';
   return {qty,note:String(card.querySelector('[data-sham-input="note"]')?.value||'').trim().slice(0,100)};
  }
+ function nutritionMarkup(p,grams){
+  const n=nutritionEstimate(p.id,isWeight(p)?(weightQty(Number(grams))?Number(grams):100):null);
+  if(!n)return '';
+  return `<div class="sc-nutrition"><div class="sc-nutrition-pills"><span>≈ ${isWeight(p)?n.kcal:Math.round(n.kcal/10)*10} سعرة</span><span>≈ ${isWeight(p)?n.protein:Math.round(n.protein)} غ بروتين</span></div><small>${isWeight(p)?'حسب الوزن المختار':'لوجبة افتراضية بوزن '+n.grams+' غ'} • تقديري</small><details class="sc-nutrition-details"><summary>كيف حُسبت؟</summary><p>${e(NUTRITION_NOTE)}</p><ul>${n.recipe.map(x=>`<li>${e(x.name)}: ${x.grams} غ — لكل 100 غ: ${Math.round(x.per100Kcal)} سعرة، ${Math.round(x.per100Protein*10)/10} غ بروتين</li>`).join('')}</ul><p>المجموع = وزن كل مكوّن × قيمته لكل 100 غ ÷ 100.</p><a href="${NUTRITION_SOURCE}" target="_blank" rel="noopener noreferrer">مصدر بيانات USDA SR28</a></details></div>`;
+ }
+ function refreshWeight(line){
+  if(line?.dataset.shamLine!==WEIGHT_ID)return;
+  const p=productList().find(x=>x.id===WEIGHT_ID),input=line.querySelector('[data-sham-input="qty"]');if(!p||!input)return;
+  const grams=Number(input.value),n=line.querySelector('.sc-nutrition');if(n)n.outerHTML=nutritionMarkup(p,grams);
+  const sum=line.querySelector('.sc-weight-total');if(sum)sum.textContent=weightQty(grams)&&prices(p)!=null?'سعر الكمية: '+money(grams*prices(p)/100):'أدخل وزناً صحيحاً (50–5000 غ)';
+  line.querySelectorAll('[data-sham="weight-preset"]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.id)===grams)));
+ }
  function item(p){
   const fav=get().fav.includes(p.id),price=prices(p),sell=!!state.branch&&stock(p)&&price!=null;
-  const id=e(p.id),name=e(p.name),d=lineDraft(p.id);
+  const id=e(p.id),name=e(p.name),d=lineDraft(p.id),weighted=isWeight(p);
   return `<article class="sc-item" data-sham-line="${id}">
-   <div class="sc-item-photo">${photo(state.base,p.image,p.name,menuIllustrations[p.id]||categoryCovers[p.category]||branchCovers[0])}<button type="button" class="sc-like" aria-label="${fav?'إزالة من المفضلة':'إضافة إلى المفضلة'}" aria-pressed="${fav}" data-sham="fav" data-id="${id}">${ic('heart')}</button></div>
-   <div class="sc-item-info">${p.badge?`<span class="sc-item-badge">${e(p.badge==='شائع'?'الأكثر طلباً':p.badge)}</span>`:''}<h3>${name}</h3><p>${e(p.description||p.category)}</p><div class="sc-item-foot"><b>${state.branch?(price==null?'السعر غير متاح':money(price)):'حسب الفرع'}</b>${state.branch?`<span class="sc-availability ${sell?'is-available':'is-unavailable'}">${sell?'متاح':'غير متاح'}</span>`:`<button type="button" class="sc-plus" aria-label="اختر فرعاً لـ ${name}" data-act="nav" data-id="branches">${ic('bag')}</button>`}</div></div>
+   <div class="sc-item-photo">${photo(state.base,p.image,p.name,(weighted?'0D8A2597.webp':menuIllustrations[p.id])||categoryCovers[p.category]||branchCovers[0])}<button type="button" class="sc-like" aria-label="${fav?'إزالة من المفضلة':'إضافة إلى المفضلة'}" aria-pressed="${fav}" data-sham="fav" data-id="${id}">${ic('heart')}</button></div>
+   <div class="sc-item-info">${p.badge?`<span class="sc-item-badge">${e(p.badge==='شائع'?'الأكثر طلباً':p.badge)}</span>`:''}<h3>${name}</h3><p>${e(p.description||p.category)}</p>${nutritionMarkup(p,d.qty)}<div class="sc-item-foot"><b>${state.branch?(price==null?'السعر غير متاح':money(price)):'حسب الفرع'}${weighted?' / 100 غ':''}</b>${state.branch?`<span class="sc-availability ${sell?'is-available':'is-unavailable'}">${sell?'متاح':'غير متاح'}</span>`:`<button type="button" class="sc-plus" aria-label="اختر فرعاً لـ ${name}" data-act="nav" data-id="branches">${ic('bag')}</button>`}</div></div>
    ${sell?`<div class="sc-line-controls">
-    <div class="sc-line-first"><div class="sc-stepper" aria-label="كمية ${name}"><button type="button" data-sham="qty-minus" aria-label="إنقاص كمية ${name}">−</button><input type="number" min="1" max="999" step="1" inputmode="numeric" dir="ltr" data-sham-input="qty" value="${e(d.qty)}" aria-label="كمية ${name}"><button type="button" data-sham="qty-plus" aria-label="زيادة كمية ${name}">+</button></div>
-    <button type="button" class="sc-add" data-act="add-inline" data-id="${id}" aria-label="أضف ${name} إلى السلة">${ic('plus')} إضافة</button></div>
+    ${weighted?`<div class="sc-weight-options"><b>اختر الوزن أو اكتب كمية مخصصة</b><div>${[100,250,500,1000].map(g=>`<button type="button" class="sec" data-sham="weight-preset" data-id="${g}" aria-pressed="${Number(d.qty)===g}">${g} غ</button>`).join('')}</div><small class="sc-weight-total">سعر الكمية: ${money(Number(d.qty)*price/100)}</small></div>`:''}
+    <div class="sc-line-first"><div class="sc-stepper" aria-label="كمية ${name}"><button type="button" data-sham="qty-minus" aria-label="إنقاص كمية ${name}">−</button><input type="number" min="${weighted?WEIGHT_MIN:1}" max="${weighted?WEIGHT_MAX:999}" step="1" inputmode="numeric" dir="ltr" data-sham-input="qty" value="${e(d.qty)}" aria-label="كمية ${name}"><button type="button" data-sham="qty-plus" aria-label="زيادة كمية ${name}">+</button></div>
+    <button type="button" class="sc-add" data-act="add-inline" data-id="${id}" aria-label="أضف ${name} إلى السلة">${ic('plus')} إضافة${weighted?' الوزن':''}</button></div>
     <details class="sc-line-note" ${d.open?'open':''}><summary>ملاحظة <small>اختياري</small></summary><textarea rows="2" maxlength="100" data-sham-input="note" aria-label="ملاحظة للصنف ${name}" placeholder="بدون مخلّل مثلاً">${e(d.note)}</textarea></details>
     <p class="sc-item-warning" role="alert"></p>
    </div>`:''}</article>`;
@@ -188,7 +203,7 @@ export function makeCustomer({render,setView}={}){
   return `<div class="sc-review" data-sham-review="${e(o.id)}"><h3>كيف كان طلبك؟</h3><div class="sc-review-grid">${row('food','تقييم الأكل')}${row('speed',o.type==='delivery'?'سرعة التوصيل':'سرعة التجهيز')}</div><p class="sc-review-error" id="review-error-${e(o.id)}" role="alert"></p><button type="button" data-act="review" data-id="${e(o.id)}">أرسل التقييم</button></div>`;
  }
  function orders(){
-  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">من الفرع للباب</p><h1>طلباتي</h1></div></div><div class="sc-orders">${myOrders().map(o=>`<article class="sc-order" id="tracking-${e(o.id)}">${statusCard(o)}<div class="sc-order-detail"><div class="sc-heading"><h3>${e((state.branches||[]).find(b=>b.id===o.branch)?.name||'الفرع')}</h3>${o.at&&state.clockText&&Number.isFinite(new Date(o.at).getTime())?`<small>${e(state.clockText(o.at))}</small>`:''}</div>${(o.lines||[]).map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(l.qty)}${l.note?' · '+e(l.note):''}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cash">نقداً عند الاستلام <strong>${money(o.price)}</strong></p>${o.destination?`<p class="dim">${e(o.destination)}</p>`:''}${state.featureMode&&o.order_note?`<p class="notice">ملاحظة الطلب: ${e(o.order_note)}</p>`:''}${state.featureMode&&o.type==='delivery'&&!['done','cancelled','canceled'].includes(o.status)?`<p class="sham-order-eta">${o.eta_at&&Number.isFinite(Date.parse(o.eta_at))?'الوصول المتوقع: '+e(state.clockText(o.eta_at)):'وقت الوصول المتوقع لسه مو محدّد'}</p>`:''}<button class="sec" type="button" data-act="receipt" data-id="${e(o.id)}">عرض الفاتورة</button>${reviewMarkup(o)}</div></article>`).join('')||'<p class="sc-empty">لسّه ما عندك طلبات.</p>'}</div></section>`;
+  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">من الفرع للباب</p><h1>طلباتي</h1></div></div><div class="sc-orders">${myOrders().map(o=>`<article class="sc-order" id="tracking-${e(o.id)}">${statusCard(o)}<div class="sc-order-detail"><div class="sc-heading"><h3>${e((state.branches||[]).find(b=>b.id===o.branch)?.name||'الفرع')}</h3>${o.at&&state.clockText&&Number.isFinite(new Date(o.at).getTime())?`<small>${e(state.clockText(o.at))}</small>`:''}</div>${(o.lines||[]).map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(qtyLabel(l))}${l.note?' · '+e(l.note):''}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cash">نقداً عند الاستلام <strong>${money(o.price)}</strong></p>${o.destination?`<p class="dim">${e(o.destination)}</p>`:''}${state.featureMode&&o.order_note?`<p class="notice">ملاحظة الطلب: ${e(o.order_note)}</p>`:''}${state.featureMode&&o.type==='delivery'&&!['done','cancelled','canceled'].includes(o.status)?`<p class="sham-order-eta">${o.eta_at&&Number.isFinite(Date.parse(o.eta_at))?'الوصول المتوقع: '+e(state.clockText(o.eta_at)):'وقت الوصول المتوقع لسه مو محدّد'}</p>`:''}<button class="sec" type="button" data-act="receipt" data-id="${e(o.id)}">عرض الفاتورة</button>${reviewMarkup(o)}</div></article>`).join('')||'<p class="sc-empty">لسّه ما عندك طلبات.</p>'}</div></section>`;
  }
  function review(id){
   const values=reviewDrafts.get(String(id));
@@ -204,10 +219,10 @@ export function makeCustomer({render,setView}={}){
   ${accountSection==='favorites'?`<div class="sc-ac-panel"><h2>المفضلة</h2><div class="sc-items">${productList().filter(p=>profile.fav.includes(p.id)).map(item).join('')||'<p class="sc-empty">ما حفظت ولا صنف لحدّ الآن.</p>'}</div></div>`:''}</section>`;
  }
  function cartPage(){
-  const cart=state.cart||[];
+  const cart=state.cart||[],nt=nutritionTotal(cart);
   const other=Object.entries(state.carts||{}).filter(([id,lines])=>String(state.branch)!==id&&Array.isArray(lines)&&lines.length);
-  const extra=other.length?`<div class="sc-saved-baskets"><h2>سلال الفروع</h2>${other.map(([id,lines])=>`<div class="orderline"><span><b>${e((state.branches||[]).find(b=>String(b.id)===id)?.name||'فرع آخر')}</b><br><small>${e(lines.reduce((acc,l)=>acc+(Number(l.qty)||0),0))} أصناف</small></span><button type="button" class="sec" data-act="basket-branch" data-id="${e(id)}">مراجعة</button></div>`).join('')}</div>`:'';
-  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">نقداً عند الاستلام</p><h1>السلة</h1></div></div><div class="sc-order-detail">${cart.length?`<h3>${e(branch()?.name||'اختار فرع')}</h3>${cart.map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(l.qty)}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<button class="sc-cart-btn" data-act="basket">مراجعة السلة</button>`:`<div class="sc-empty">${ic('bag')}<p>السلة فاضية.</p><button data-act="nav" data-id="home">ارجع للمنيو</button></div>`}${extra}</div></section>`;
+  const extra=other.length?`<div class="sc-saved-baskets"><h2>سلال الفروع</h2>${other.map(([id,lines])=>`<div class="orderline"><span><b>${e((state.branches||[]).find(b=>String(b.id)===id)?.name||'فرع آخر')}</b><br><small>${e(lines.reduce((acc,l)=>acc+(isWeight(l)?1:(Number(l.qty)||0)),0))} أصناف</small></span><button type="button" class="sec" data-act="basket-branch" data-id="${e(id)}">مراجعة</button></div>`).join('')}</div>`:'';
+  return `${header()}<section class="sc-section"><div class="sc-heading"><div><p class="sc-label">نقداً عند الاستلام</p><h1>السلة</h1></div></div><div class="sc-order-detail">${cart.length?`<h3>${e(branch()?.name||'اختار فرع')}</h3>${cart.map(l=>`<div class="orderline"><span>${e(l.name)} × ${e(qtyLabel(l))}</span><b>${money(l.qty*l.price)}</b></div>`).join('')}<p class="sc-cart-nutrition"><b>تغذية السلة بالتقدير: ${nt.kcal} سعرة · ${nt.protein} غ بروتين</b><br><small>${e(NUTRITION_NOTE)}${nt.missing?' · لا تشمل الأصناف بلا تقدير':''}</small></p><button class="sc-cart-btn" data-act="basket">مراجعة السلة</button>`:`<div class="sc-empty">${ic('bag')}<p>السلة فاضية.</p><button data-act="nav" data-id="home">ارجع للمنيو</button></div>`}${extra}</div></section>`;
  }
  function home(){
   const b=branch(), ongoing=myOrders().find(x=>['new','accepted','ready','assigned'].includes(x.status));
@@ -225,7 +240,7 @@ export function makeCustomer({render,setView}={}){
   return `<div class="sc" data-sham-view="${e(s.view)}" data-sham-searching="${!!query.trim()}">${s.view==='branches'?header()+branchesMarkup(true):s.view==='orders'?orders():s.view==='account'?account():s.view==='cart'?cartPage():home()}</div>`;
  }
  function repaintProducts(){const d=document.getElementById('sc-products');if(d)d.innerHTML=productRows();}
- document.addEventListener('input',event=>{const el=event.target;const line=el.closest?.('[data-sham-line]');if(line&&['qty','note'].includes(el.dataset?.shamInput)){saveLineDraft(line.dataset.shamLine,{[el.dataset.shamInput]:el.value});}
+ document.addEventListener('input',event=>{const el=event.target;const line=el.closest?.('[data-sham-line]');if(line&&['qty','note'].includes(el.dataset?.shamInput)){saveLineDraft(line.dataset.shamLine,{[el.dataset.shamInput]:el.value});if(el.dataset.shamInput==='qty')refreshWeight(line);}
  if(el.dataset?.shamInput==='query'&&el.closest('.sc')){query=el.value;if(query.trim()){active='';el.closest('.sc').querySelectorAll('.sc-cat-list button').forEach(b=>b.setAttribute('aria-pressed',String(!b.dataset.id)));}el.closest('.sc').dataset.shamSearching=String(!!query.trim());repaintProducts();}},false);
  document.addEventListener('change',event=>{const el=event.target;if(el.matches?.('input[data-sham-rating]')){const review=el.closest('[data-sham-review]');if(review&&['food','speed'].includes(el.dataset.shamRating)){
    const v=Number(el.value), k=review.dataset.shamReview;reviewDrafts.set(k,{...reviewDrafts.get(k),[el.dataset.shamRating]:v});el.closest('.sc-star-buttons').querySelectorAll('label').forEach((label,i)=>label.classList.toggle('lit',i<v));
@@ -236,7 +251,8 @@ export function makeCustomer({render,setView}={}){
   const el=event.target.closest('button[data-sham]');if(!el||!el.closest('.sc'))return;
   const id=el.dataset.id||'';
   switch(el.dataset.sham){
-   case 'qty-minus':case 'qty-plus':{const line=el.closest('[data-sham-line]'),input=line?.querySelector('[data-sham-input="qty"]');if(!input)break;const n=Number(input.value)||1;input.value=String(Math.max(1,Math.min(999,Math.trunc(n)+(el.dataset.sham==='qty-plus'?1:-1))));saveLineDraft(line.dataset.shamLine,{qty:input.value});line.querySelector('.sc-item-warning').textContent='';break;}
+   case 'qty-minus':case 'qty-plus':{const line=el.closest('[data-sham-line]'),input=line?.querySelector('[data-sham-input="qty"]');if(!input)break;const weighted=line.dataset.shamLine===WEIGHT_ID,n=Number(input.value)||(weighted?100:1),step=weighted?50:1;input.value=String(Math.max(weighted?WEIGHT_MIN:1,Math.min(weighted?WEIGHT_MAX:999,Math.trunc(n)+(el.dataset.sham==='qty-plus'?step:-step))));saveLineDraft(line.dataset.shamLine,{qty:input.value});line.querySelector('.sc-item-warning').textContent='';refreshWeight(line);break;}
+   case 'weight-preset':{const line=el.closest('[data-sham-line]'),input=line?.querySelector('[data-sham-input=qty]');if(!input||!weightQty(Number(id)))break;input.value=id;saveLineDraft(line.dataset.shamLine,{qty:id});refreshWeight(line);break;}
    case 'category':active=id;el.closest('.sc-cat-list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));repaintProducts();break;
    case 'filters':{filters=!filters;el.setAttribute('aria-expanded',String(filters));const p=el.closest('.sc-search-area').querySelector('.sc-filter-pop');p.hidden=!filters;break;}
    case 'available':branchOnly=!branchOnly;render?.();break;

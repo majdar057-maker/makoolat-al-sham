@@ -14,12 +14,12 @@
 <p class="hint">ارفع صورة فعلية للمكان (حتى 1 ميغا). الصورة بتظهر فقط بهالمتصفح.</p><img id="preview" alt="صورة الفرع الحالية" hidden><button>حفظ حالة الفرع</button></form>
 <form id="finance" class="panel"><h2>تكلفة الصنف والسعر والمخزون</h2>
 <label>الصنف<select name="product" required></select></label>
-<label>تكلفة شراء الوحدة<input name="cost" type="number" step="1" min="0" max="100000000" required></label>
-<label>سعر بيع الوحدة<input name="price" type="number" step="1" min="0" max="100000000" required></label>
-<label>المخزون<input name="stock" type="number" step="1" min="0" max="1000000" required></label>
+<label><span id="finance-cost-label">تكلفة شراء الوحدة</span><input name="cost" type="number" step="1" min="0" max="100000000" required></label>
+<label><span id="finance-price-label">سعر بيع الوحدة</span><input name="price" type="number" step="1" min="0" max="100000000" required></label>
+<label><span id="finance-stock-label">المخزون</span><input name="stock" type="number" step="1" min="0" max="1000000" required></label>
 <p class="hint">تكلفة الشراء للإدارة فقط. سعر البيع والمخزون يُحفظان للفرع المختار.</p><button>حفظ بيانات الصنف للفرع</button></form>
 <form id="promo" class="panel"><h2>عرض جديد</h2><p class="hint">العروض إشعارات داخل الواجهة، ليست رسائل خارجية.</p>
 <label>الجمهور<select name="audience"><option value="customers">الزبائن</option><option value="cashiers">الكاشير</option><option value="both">الزبائن والكاشير</option></select></label>
 <label>عنوان العرض<input name="title" maxlength="100" required></label><label>محتوى العرض<textarea name="body" rows="3" maxlength="500" required></textarea></label><button>إضافة العرض للواجهة</button></form>
 <form id="permissions" class="panel"><h2>الصلاحيات</h2><p class="hint">حدّد ما يستطيع الكاشير وسائق التوصيل الوصول إليه بالفرع المختار. هذه صلاحيات واجهة العرض فقط؛ ليست أماناً لحسابات التشغيل.</p><div id="permission-list"></div><button>حفظ الصلاحيات للفرع</button></form>
-</div></div></main><script type="module" src="./guest-manage.js?v=connect9"></script><script defer src="../sham-motion.js?v=7"></script></html>
+</div></div></main><script type="module" src="./guest-manage.js?v=nutrition10"></script><script defer src="../sham-motion.js?v=7"></script></html>

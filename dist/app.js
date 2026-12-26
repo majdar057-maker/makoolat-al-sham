@@ -1,14 +1,16 @@
+import {ensureWeightItem,isWeight,weightQty,qtyLabel,WEIGHT_MAX} from './weight.js';
+import {nutritionTotal,NUTRITION_NOTE} from './nutrition.js';
 import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
-import {makeCustomer,addChime} from './customer-refresh.js?v=nectar6';
-import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting,driverManagement} from './staff-refresh.js?v=permissions6';
+import {makeCustomer,addChime} from './customer-refresh.js?v=nutrition10';
+import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting,driverManagement} from './staff-refresh.js?v=nutrition10';
 import * as net from './cloud.js';
 import { roomEnabled,startRoom,saveRoom,roomSuffix,roomConnected,showRoomDialog } from './presentation-room.js?v=connect9';
-import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=connect9';
+import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=nutrition10';
 import {demoAllowed} from './demo-permissions.js';
-import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
+import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js?v=nutrition10';
 import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js?v=feedback5';
 import {makeOrderMap,mapMarkup,lookupMap} from './order-map.js';
-import {downloadSalesXlsx} from './xlsx.js';
+import {downloadSalesXlsx} from './xlsx.js?v=nutrition10';
 import {initCustomer} from './customer-features.js?v=dynamic3';
 import {initTracking} from './tracking.js';
 import {initCashierFinance} from './cashier-finance.js';
@@ -19,15 +21,15 @@ const money=n=>new Intl.NumberFormat('en').format(n)+' ل.س', safe=x=>/^[\w-]{1
 const stages={new:'وصل الطلب',accepted:'قيد التحضير',ready:'جاهز للتسليم',assigned:'عند السائق',done:'تم التسليم',canceled:'تم إلغاء الطلب'};
 let branches=BRANCHES,db=read(),branch='',cart=[],suggest=null,loc=null,testLoc=false,gpsMsg='',note='',nickname='زبون تجريبي',checkoutType=guest?'delivery':'pickup',schedule='',area='',refCode=(params.get('ref')||'').slice(0,20),latest=null,chatOut='',profile=readProfile();
 function read(){try{
- const current=JSON.parse(localStorage.getItem(store));if(current)return current;
- if(guest)return seed(branches);
+ const current=JSON.parse(localStorage.getItem(store));if(current)return guest&&!net.cloudEnabled()?ensureWeightItem(current,branches):current;
+ if(guest)return ensureWeightItem(seed(branches),branches);
  const old=JSON.parse(localStorage.getItem('sham-counter-preview-2'));if(!old)return seed(branches);
  const expected=seed(branches);
  const pristine=old.orders?.length===0&&Object.keys(old.stock||{}).length===Object.keys(expected.stock).length&&Object.entries(expected.stock).every(([bid,stocks])=>Object.keys(old.stock?.[bid]||{}).length===Object.keys(stocks).length&&Object.entries(stocks).every(([id,n])=>old.stock[bid][id]===(n?8:0)));
  if(pristine)old.stock=expected.stock;
  else for(const b of branches){const stock=old.stock?.[b.id];if(b.active&&stock?.wrap===8&&!old.orders?.some(o=>o.branch===b.id&&o.lines?.some(l=>l.id==='wrap')))stock.wrap=40;}
  localStorage.setItem(store,JSON.stringify(old));return old;
- }catch{return seed(branches)}}
+ }catch{return guest&&!net.cloudEnabled()?ensureWeightItem(seed(branches),branches):seed(branches)}}
 function readProfile(){try{const p=localStorage.getItem(profiles);if(p&&safe(p))return p;const q='SHAM-'+crypto.randomUUID().slice(0,8).toUpperCase();localStorage.setItem(profiles,q);return q}catch{return 'SHAM-DEMO'}}
 function save(){if(net.cloudEnabled())return Promise.resolve(true);if(guest&&roomEnabled)return saveRoom({state:db,settings:guestConfig()});try{localStorage.setItem(store,JSON.stringify(db))}catch{}return Promise.resolve(true)}
 let checkoutPin=null,checkoutPhone='',cloudRequest=null;
@@ -89,9 +91,9 @@ function totals(){if(net.cloudEnabled()){const sub=cart.reduce((n,x)=>n+x.price*
 const showcaseAddress='عنوان تدريب داخل النسخة التجريبية';
 let reopenCheckoutAfterLogin=false;
 function basket(){
- const t=totals();
+ const t=totals(),nutrition=nutritionTotal(cart);
  pop(`<h2 id="modal-heading">سلّتك · ${esc(branchBy(branch)?.name||'')}</h2><p class="dim">${net.showcaseMode?'طلب تدريبي فقط. لا تُدخل أي معلومات شخصية.':net.cloudEnabled()?'الدفع نقداً عند الاستلام. تحقق من التفاصيل قبل التأكيد.':'الطلب للتجربة فقط، لا تستخدم معلومات تواصل أو عنواناً حقيقياً.'}</p>
- ${cart.map((l,i)=>`<div class="orderline"><div><b>${esc(l.name)} × ${l.qty}</b><br><small>${esc(l.note)}</small></div><span class="price">${money(l.qty*l.price)}</span><button class="sec" data-act="remove" data-id="${i}">إزالة</button></div>`).join('')||'<p>السلة فاضية.</p>'}
+ ${cart.map((l,i)=>`<div class="orderline"><div><b>${esc(l.name)} × ${esc(qtyLabel(l))}</b><br><small>${esc(l.note)}</small></div><span class="price">${money(l.qty*l.price)}</span><button class="sec" data-act="remove" data-id="${i}">إزالة</button></div>`).join('')||'<p>السلة فاضية.</p>'}
  ${cart.length?`<div class="summary gap">${net.cloudEnabled()?'':`<p>باقي ${money(Math.max(0,db.config.free-t.sub))} على التوصيل المجاني.</p>`}
  <label class="field">طريقة الاستلام<select class="ctrl" id="delivery-type" data-change="delivery"><option value="pickup" ${checkoutType==='pickup'?'selected':''}>استلام من الفرع</option><option value="delivery" ${checkoutType==='delivery'?'selected':''}>توصيل ${net.cloudEnabled()?'':'تجريبي'}</option></select></label>
  ${checkoutType==='delivery'?(guest||net.showcaseMode?`<p class="dim">${showcaseAddress}</p>`:`<label class="field">عنوان التوصيل<input id="sham-dest" class="ctrl" maxlength="160" placeholder="${net.cloudEnabled()?'المنطقة والشارع ورقم البناء':'عنوان تجريبي، مثال: ساحة العباسيين'}" value="${esc(area)}"></label>
@@ -100,6 +102,7 @@ function basket(){
  ${guest||net.showcaseMode?`<label class="field">ملاحظة على الطلب (اختياري)<textarea class="ctrl" id="show-order-note" maxlength="240" rows="2" placeholder="مثلاً: بدون مخلّل">${esc(orderNote)}</textarea></label>${checkoutType==='delivery'&&branchBy(branch)?.eta_minutes?`<p class="dim">الوقت المتوقع من بدء التحضير: ${esc(branchBy(branch).eta_minutes)} دقيقة</p>`:''}`:''}
  ${net.cloudEnabled()?'':`<label class="field">رمز الإحالة (اختياري)<input id="ref" class="ctrl" maxlength="20" value="${esc(refCode)}" dir="ltr"></label>`}
  ${guest&&!net.cloudEnabled()&&!roomEnabled?`<p class="notice">هذا الطلب محلي لهذا الجهاز فقط. <button type="button" class="sec" data-act="link-room">ربط أجهزة العرض</button></p>`:''}
+ ${cart.length?`<p class="sc-cart-nutrition"><b>تغذية السلة بالتقدير: ${nutrition.kcal} سعرة · ${nutrition.protein} غ بروتين</b><br><small>${esc(NUTRITION_NOTE)}${nutrition.missing?' · لا تشمل الأصناف بلا تقدير':''}</small></p>`:''}
  <b>الوجبات: ${money(t.sub)} · التوصيل: ${money(t.del)} · الخصم: ${money(t.cut+t.used)}</b>
  <span class="price">كاش عند الاستلام: ${money(t.total)}</span><button data-act="place">تأكيد طلب ${net.cloudEnabled()&&!net.showcaseMode?'':'تجريبي'}</button></div>`:''}`);
  orderMap.bind(modal.querySelector('.checkout-map'),checkoutPin);
@@ -125,11 +128,11 @@ async function orderStart(){
   try{await net.rpc(net.showcaseMode?'sham_place_features':'sham_place',args);cloudRequest=null;orderNote='';cart.length=0;schedule='';area='';checkoutPhone='';checkoutPin=null;modal.close();await refreshCloud();setView('orders')}catch(err){alert(err.message);submit.disabled=false}
   return
  }
- db=read();const need={};for(const l of cart){const p=db.products.find(x=>x.id===l.id);if(!p||db.prices[branch]?.[l.id]!==l.price){alert('السعر تغيّر. راجع السلة بالفرع.');return}need[p.group]=(need[p.group]||0)+l.qty*p.units;}
+ db=read();const need={};for(const l of cart){const p=db.products.find(x=>x.id===l.id);if(!p||db.prices[branch]?.[l.id]!== (isWeight(l)?l.pricePer100:l.price)){alert('السعر تغيّر. راجع السلة بالفرع.');return}need[p.group]=(need[p.group]||0)+l.qty*p.units;}
  if(Object.entries(need).some(([k,n])=>(db.stock[branch]?.[k]||0)<n)){alert('كمية غير متاحة حالياً.');return}
  for(const [k,n] of Object.entries(need))db.stock[branch][k]-=n;
  refCode=($('#ref').value||'').trim().toUpperCase();const t=totals();const inviter=!!db.customers[refCode]&&refCode!==profile&&!db.customers[profile]?refCode:null;
- const o={destination:checkoutType==='delivery'?(address||(checkoutPin?'دبوس موقع التوصيل':demoDest)):null,contactPhone:phone,pin:checkoutType==='delivery'?checkoutPin:null,id:guest?String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000):crypto.randomUUID().slice(0,8).toUpperCase(),lines:guest?cart.map(l=>({...l,unitCost:guestConfig().costs[branch]?.[l.id]??null})):cart.slice(),order_note:guest?orderNote.trim():null,eta_minutes:guest?branchBy(branch)?.eta_minutes:null,branch,profile,type:checkoutType,time:time||'الآن',status:'new',price:t.total,sub:t.sub,deliveryFee:t.del,discount:t.cut,creditsUsed:t.used,pricing:{discountRate:t.sub?t.cut/t.sub:0,deliveryFee:t.del,used:t.used,freeAtOrder:db.config.free,baseDeliveryFee:checkoutType==='pickup'?0:Math.ceil(loc&&branchBy(branch)?.lat?distance(loc,branchBy(branch)):3)*db.config.perKm},method:'كاش',at:new Date().toISOString(),inviter};
+ const o={destination:checkoutType==='delivery'?(address||(checkoutPin?'دبوس موقع التوصيل':demoDest)):null,contactPhone:phone,pin:checkoutType==='delivery'?checkoutPin:null,id:guest?String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000):crypto.randomUUID().slice(0,8).toUpperCase(),lines:guest?cart.map(l=>({...l,unitCost:guestConfig().costs[branch]?.[l.id]==null?null:guestConfig().costs[branch][l.id]/(isWeight(l)?100:1)})):cart.slice(),order_note:guest?orderNote.trim():null,eta_minutes:guest?branchBy(branch)?.eta_minutes:null,branch,profile,type:checkoutType,time:time||'الآن',status:'new',price:t.total,sub:t.sub,deliveryFee:t.del,discount:t.cut,creditsUsed:t.used,pricing:{discountRate:t.sub?t.cut/t.sub:0,deliveryFee:t.del,used:t.used,freeAtOrder:db.config.free,baseDeliveryFee:checkoutType==='pickup'?0:Math.ceil(loc&&branchBy(branch)?.lat?distance(loc,branchBy(branch)):3)*db.config.perKm},method:'كاش',at:new Date().toISOString(),inviter};
  db.customers[profile]=true;db.orders.push(o);if(!await save())return;orderNote='';cart.length=0;schedule='';area='';checkoutPhone='';checkoutPin=null;latest=o.id;try{localStorage.setItem(guest?'sham-guest-last-order'+roomSuffix:'sham-last-order',latest)}catch{}modal.close();setView('orders');
 }
 function dash(){
@@ -152,7 +155,7 @@ let salesDate='';
 function reportRows(list){
  const rows=new Map();
  for(const o of list)for(const l of o.lines){
-  const k=l.id||l.name,n=rows.get(k)||{name:l.name,qty:0,total:0};
+  const k=l.id||l.name,n=rows.get(k)||{name:l.name,qty:0,total:0,weightBased:isWeight(l)};
   n.qty+=l.qty;n.total+=l.qty*l.price;rows.set(k,n);
  }
  return [...rows.values()].sort((a,b)=>b.qty-a.qty||a.name.localeCompare(b.name,'ar'));
@@ -168,14 +171,14 @@ function salesDashboard(selection){
  if(salesView==='branches'&&!staffCan('menu'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  if(salesView==='cart'&&!staffCan('reports'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  if(salesView==='branches')return `<section class="section">${hero('أصناف الفروع','شوف المنيو والسعر والمخزون التجريبي حسب الفرع.')}${branchForm()}
- ${branch?`<div class="grid">${db.products.map(p=>`<article class="box"><h3>${esc(p.name)}</h3><span class="tag">${esc(p.category)}</span><p class="gap">${money(db.prices[branch]?.[p.id]??p.price)} · ${(db.stock[branch]?.[p.group]??0)>=p.units?'متاح':'غير متاح'}</p></article>`).join('')}</div>`:'<p class="notice">اختار فرعاً لإظهار الأصناف.</p>'}</section>`;
+ ${branch?`<div class="grid">${db.products.map(p=>`<article class="box"><h3>${esc(p.name)}</h3><span class="tag">${esc(p.category)}</span><p class="gap">${money(db.prices[branch]?.[p.id]??p.price)}${isWeight(p)?' / 100 غ':''} · ${(db.stock[branch]?.[p.group]??0)>=p.units?'متاح':'غير متاح'}</p></article>`).join('')}</div>`:'<p class="notice">اختار فرعاً لإظهار الأصناف.</p>'}</section>`;
  if(salesView==='cart'){
-  const r=salesData(selection),units=r.summary.reduce((n,x)=>n+x.qty,0);
+  const r=salesData(selection),units=r.summary.filter(x=>!isWeight(x)).reduce((n,x)=>n+x.qty,0),grams=r.summary.filter(isWeight).reduce((n,x)=>n+x.qty,0);
   return `<section class="section">${hero('ملخّص المبيعات','عدد كل صنف من الطلبات المسلّمة، من دون تفصيل كل قطعة كسطر.')}${branchForm()}
   <label class="field">تاريخ التقرير<input class="ctrl" type="date" data-change="sales-date" value="${esc(r.date)}"></label>
-  <div class="kpis"><div class="box">إجمالي الوحدات<strong>${units}</strong></div><div class="box">الطلبات المسلّمة<strong>${r.orders.length}</strong></div><div class="box">الكاش المقبوض<strong>${money(r.orders.reduce((n,o)=>n+o.price,0))}</strong></div></div>
+  <div class="kpis"><div class="box">إجمالي الوحدات<strong>${units}</strong>${grams?`<small>الوزن المباع: ${grams} غ</small>`:''}</div><div class="box">الطلبات المسلّمة<strong>${r.orders.length}</strong></div><div class="box">الكاش المقبوض<strong>${money(r.orders.reduce((n,o)=>n+o.price,0))}</strong></div></div>
   <div class="row between gap"><h2>المبيعات حسب الصنف</h2><button data-act="xlsx" ${r.orders.length?'':'disabled'}>تصدير Excel</button></div>
-  <div class="report-grid"><div class="report-row report-head"><span>الصنف</span><span>الكمية</span><span>القيمة قبل الخصم</span></div>${r.summary.map(x=>`<div class="report-row"><strong>${esc(x.name)}</strong><b>${x.qty}</b><span>${money(x.total)}</span></div>`).join('')||'<p class="notice">ما في مبيعات مسلّمة بهاليوم.</p>'}</div></section>`;
+  <div class="report-grid"><div class="report-row report-head"><span>الصنف</span><span>الكمية</span><span>القيمة قبل الخصم</span></div>${r.summary.map(x=>`<div class="report-row"><strong>${esc(x.name)}</strong><b>${esc(qtyLabel(x))}</b><span>${money(x.total)}</span></div>`).join('')||'<p class="notice">ما في مبيعات مسلّمة بهاليوم.</p>'}</div></section>`;
  }
  if(!staffCan('orders'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  const queue=selection.filter(x=>!['done','canceled','cancelled'].includes(x.status));
@@ -201,7 +204,7 @@ function orderCard(o){
  const labels={accepted:'قبول وطباعة',ready:o.type==='delivery'?'جاهز للتوصيل':'جاهز للاستلام',assigned:'إسناد للسائق',done:'تم التسليم وقبض الكاش'};
  const address=o.destination===demoDest?'ساحة العباسيين، دمشق':o.destination;
  const map=lookupMap(true,o.pin,address),tel=phoneValue(o.contactPhone||o.contact_phone);
- return `<article class="box order"><div class="row between"><h3>طلب #${esc(o.id)}</h3><span class="tag">${status(o.status)}</span></div><small>${esc(branchBy(o.branch)?.name)} · ${esc(o.time==='الآن'?clockText(o.at):o.time)} · ${o.type==='pickup'?'استلام':'توصيل'}</small>${(guest||net.showcaseMode)&&o.order_note?`<p class="notice">ملاحظة الطلب: ${esc(o.order_note)}</p>`:''}<div class="suite-order-lines"><p class="suite-order-lines-label">تفاصيل الأصناف</p>${o.lines.map(l=>`<div class="suite-order-line"><span>${esc(l.name)}${l.note?`<small>${esc(l.note)}</small>`:''}</span><b>× ${esc(l.qty)}</b></div>`).join('')}</div><b class="price">المطلوب قبضه: ${money(o.price)}</b>${o.destination?`<p>عنوان التوصيل: ${esc(o.destination)}</p>`:''}${role==='delivery'&&staffCan('earnings',o.branch)?`<small>أجرتك للطلب: ${o.driverPay?money(o.driverPay):'غير محددة'}</small>`:''}<div class="row">${next&&staffCan(role==='delivery'?'complete':'process',o.branch)?`<button data-act="advance" data-id="${esc(o.id)}" data-next="${next}">${labels[next]}</button>`:''}
+ return `<article class="box order"><div class="row between"><h3>طلب #${esc(o.id)}</h3><span class="tag">${status(o.status)}</span></div><small>${esc(branchBy(o.branch)?.name)} · ${esc(o.time==='الآن'?clockText(o.at):o.time)} · ${o.type==='pickup'?'استلام':'توصيل'}</small>${(guest||net.showcaseMode)&&o.order_note?`<p class="notice">ملاحظة الطلب: ${esc(o.order_note)}</p>`:''}<div class="suite-order-lines"><p class="suite-order-lines-label">تفاصيل الأصناف</p>${o.lines.map(l=>`<div class="suite-order-line"><span>${esc(l.name)}${l.note?`<small>${esc(l.note)}</small>`:''}</span><b>× ${esc(qtyLabel(l))}</b></div>`).join('')}</div><b class="price">المطلوب قبضه: ${money(o.price)}</b>${o.destination?`<p>عنوان التوصيل: ${esc(o.destination)}</p>`:''}${role==='delivery'&&staffCan('earnings',o.branch)?`<small>أجرتك للطلب: ${o.driverPay?money(o.driverPay):'غير محددة'}</small>`:''}<div class="row">${next&&staffCan(role==='delivery'?'complete':'process',o.branch)?`<button data-act="advance" data-id="${esc(o.id)}" data-next="${next}">${labels[next]}</button>`:''}
   ${role==='delivery'&&map&&staffCan('map',o.branch)?`<a class="btn sec" href="${esc(map.href)}" target="_blank" rel="noopener">${map.confirmed?'بدء التوجيه إلى الدبوس':'ابحث عن العنوان على Google Maps'}</a>`:''}
  ${['sales','delivery'].includes(role)&&staffCan('contact',o.branch)?(tel&&!(guest||net.showcaseMode)?`<a class="btn sec" href="tel:${esc(tel)}" aria-label="اتصل بالزبون لهذا الطلب">اتصل بالزبون</a>`:(guest||net.showcaseMode)?`<button class="sec" type="button" data-act="demo-contact" data-id="${esc(o.id)}">اتصل بالزبون</button>`:'<small class="dim">لا يوجد رقم للاتصال بالزبون.</small>'):''}
  ${(role==='sales'||role==='admin')&&staffCan('print',o.branch)?`<button class="sec" type="button" data-act="receipt" data-id="${esc(o.id)}">الفاتورة</button>`:''}</div>${staffOrderExtras(o,staffContext())}</article>`;
@@ -217,7 +220,8 @@ function addInline(id,el){
  const count=cart.filter(x=>db.products.find(q=>q.id===x.id)?.group===p.group).reduce((a,x)=>a+x.qty*(db.products.find(q=>q.id===x.id)?.units??1),0);
  if(count+line.qty*p.units>db.stock[branch][p.group]){alert('الكمية المطلوبة مو متوفرة حالياً بهالفرع.');return;}
  const same=cart.find(x=>x.id===id&&x.note===line.note);
- if(same&&same.qty+line.qty<=99)same.qty+=line.qty;else cart.push({id,name:p.name,qty:line.qty,price:db.prices[branch][id],note:line.note});
+ const weighted=isWeight(p),price=db.prices[branch][id];if(weighted&&(!weightQty(line.qty)||!Number.isInteger(price)||price%100)){alert('سعر أو وزن الصنف غير مضبوط. راجع الإدارة.');return;}
+ if(same&&same.qty+line.qty<=(weighted?WEIGHT_MAX:99))same.qty+=line.qty;else cart.push({id,name:p.name,qty:line.qty,price:weighted?price/100:price,note:line.note,...(weighted?{weightBased:true,pricePer100:price}: {})});
  refreshed.clearInline(id);addChime();render();
  const c=document.querySelector('#app-nav button[data-id=cart]');if(c){c.classList.remove('cart-pop');requestAnimationFrame(()=>c.classList.add('cart-pop'))}
 }
@@ -241,6 +245,7 @@ function invite(){const url=new URL(guest?'./':base,location.href);url.searchPar
 function locate(){suggest=null;gpsMsg='عم نطلب إذن الموقع…';render();if(!navigator.geolocation){gpsMsg='ما توفر الموقع. اختار من كل الفروع.';render();return}navigator.geolocation.getCurrentPosition(p=>{loc={lat:p.coords.latitude,lon:p.coords.longitude};suggest=nearest(branches,loc);gpsMsg=suggest?`الأقرب بين الفروع ذات الإحداثيات المعتمدة: ${suggest.b.name} (${suggest.km.toFixed(1)} كم بخط مباشر)`:'وصل موقعك، بس إحداثيات الفروع لسه مو معتمدة. القائمة كاملة من دون اقتراح.';render()},()=>{loc=null;suggest=null;gpsMsg='الموقع مطفّى أو الإذن مرفوض. اختار من قائمة الفروع.';render()},{timeout:6500,maximumAge:0,enableHighAccuracy:false})}
 function render(){
  if(guest){const setup=guestConfig();branches=BRANCHES.map(b=>{const x=setup.display[b.id];return {...b,service_state:x?.state||(b.active?'available':'closed'),active:x?x.state!=='closed':b.active,eta_minutes:x?.eta??(b.active?35:null),image:x?.photo||null};});}
+ if(guest&&!net.cloudEnabled())ensureWeightItem(db,branches);
  const context={view,db,branch,branches,cart,carts,profile,base,loc,suggest,gpsMsg,clockText,featureMode:guest||net.showcaseMode};
  app.innerHTML=net.cloudEnabled()&&role!=='customer'&&!staffAccount?'<section class="section"><h1>دخول موظفي مأكولات الشام</h1><p class="notice">الدخول بحساب الفرع عبر الإنترنت لحماية طلبات الزبائن.</p><button data-act="cloud-login">سجّل دخول</button></section>':role==='customer'?refreshed.render(context):enhanceStaff(dash(),staffContext());
  if(role==='customer')refreshed.afterRender();navRender();chrome.feed(invoicesForMe(),branches);chrome.toolbar(branch);
@@ -249,7 +254,7 @@ function render(){
  if(net.cloudEnabled()&&role==='delivery'&&staffAccount)app.insertAdjacentHTML('beforeend','<button class="sec" data-act="cloud-available">'+(staffAccount.available?'وقف استقبال الطلبات':'أنا متاح للتوصيل')+'</button>');
  if(net.cloudEnabled()&&(role==='customer'||staffAccount))app.insertAdjacentHTML('beforeend',net.who()?'<button class="sec" data-act="cloud-logout">تسجيل الخروج</button>':'<button class="sec" data-act="cloud-login">تسجيل الدخول للطلب</button>');
  if(guest&&cashierFinance&&salesView==='cart'&&staffCan('reports'))app.insertAdjacentHTML('beforeend','<div data-guest-finance-anchor></div>');
- if(cf||tracking||cashierFinance){const relevant=invoicesForMe();cf?.update(relevant,branch);tracking?.update(relevant);cashierFinance?.update(relevant,branch);}$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=guest?(roomEnabled?'غرفة عرض مشتركة بين الأجهزة • بيانات تدريبية فقط.':'عرض بلا حساب • البيانات التدريبية مشتركة بين تبويبات نفس المتصفح فقط.'):net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
+ if(cf||tracking||cashierFinance){const relevant=invoicesForMe();cf?.update(relevant,branch);tracking?.update(relevant);cashierFinance?.update(relevant,branch);}$('#cart-count').textContent=String(cart.reduce((n,x)=>n+(isWeight(x)?1:x.qty),0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=guest?(roomEnabled?'غرفة عرض مشتركة بين الأجهزة • بيانات تدريبية فقط.':'عرض بلا حساب • البيانات التدريبية مشتركة بين تبويبات نفس المتصفح فقط.'):net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
 document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEnabled()||staffAccount)&&staffClick(e,staffContext()))return;const el=e.target.closest('[data-act]');if(!el)return;const id=el.dataset.id;switch(el.dataset.act){
  case 'nav':if(role==='customer')setView(id);else{if(role==='delivery')driverView=id;else if(role==='sales')salesView=id;render();window.scrollTo({top:0,behavior:'instant'})}break;
  case 'link-room':showRoomDialog();break;
@@ -273,7 +278,7 @@ document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEna
  case 'xlsx':if(role==='sales'&&staffCan('reports')){const r=salesData(staffOrders(staffContext()));if(r.orders.length)downloadSalesXlsx(r);}break;
  case 'close':if(net.showcaseMode)reopenCheckoutAfterLogin=false;modal.close();break;case 'branch':pick(id);break;case 'gps':locate();break;case 'gps-demo':{const points=[{...branchBy('baghdad'),lat:33.510,lon:36.300},{...branchBy('sadat'),lat:33.512,lon:36.302}];suggest=nearest(points,{lat:33.5119,lon:36.3021});gpsMsg='محاكاة فقط، ما استخدمنا موقعك: الأقرب بالإحداثيات الوهمية '+suggest.b.name;render();break;}case 'invite':if(cf&&!guest)void cf.invite();else invite();break;
  case 'copy':try{await navigator.clipboard.writeText(id);el.textContent='اننسخ الرابط'}catch{modal.querySelector('input').select()};break;
- case 'chat':chat();break;case 'ask':chatOut=id==='nutrition'?'ما في قيم غذائية معتمدة بهالنسخة.':shopItems().filter(x=>x.badge===(id==='new'?'جديد':'شائع')).map(x=>x.name).join('، ')||'ما في أصناف موسومة بهالخانة للفرع حالياً.';chat();break;
+ case 'chat':chat();break;case 'ask':chatOut=id==='nutrition'?'القيم الغذائية التقديرية موجودة على بطاقات الأصناف، مع طريقة الحساب والمصدر. الوصفات والأوزان بحاجة لاعتماد المطعم.':shopItems().filter(x=>x.badge===(id==='new'?'جديد':'شائع')).map(x=>x.name).join('، ')||'ما في أصناف موسومة بهالخانة للفرع حالياً.';chat();break;
  case 'add-inline':if(role==='customer')addInline(id,el);break;
  case 'remove':cart.splice(Number(id),1);render();basket();break;case 'place':orderStart();break;case 'advance':advance(id,el.dataset.next);break;
  case 'review':{const o=db.orders.find(x=>x.id===id&&x.profile===profile);if(o&&!o.rating&&o.status==='done'){const rating=refreshed.review(id);if(!rating)break;if(net.cloudEnabled()){try{await net.rpc('sham_review',{p_order:Number(id),p_food:rating.food,p_speed:rating.speed});await refreshCloud()}catch(e){alert(e.message);break}}else{o.rating={...rating,at:new Date().toISOString()};save();}render()}break;}

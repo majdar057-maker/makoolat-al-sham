@@ -1,3 +1,4 @@
+import {isWeight} from './weight.js';
 const enc=new TextEncoder(), ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main', rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships', pro='http://schemas.openxmlformats.org/package/2006/relationships';
 const xml=s=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+s;
 const esc=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]??''));
@@ -22,10 +23,10 @@ function sheet(title,meta,labels,rows,widths,lastStyle=0){
 const styles=xml('<styleSheet xmlns="'+ns+'"><fonts count="4"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="17"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF9A1623"/><name val="Arial"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF9A1623"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE9EA"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7">'+[[0,0,0],[1,2,0],[3,3,0],[2,2,0],[0,0,3],[3,3,0],[3,3,3]].map(([f,g,n])=>'<xf numFmtId="'+n+'" fontId="'+f+'" fillId="'+g+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
 export function makeSalesXlsx({date='',branch='كل الفروع',summary=[],orders=[]}={}){
  const meta='مأكولات الشام | '+date+' | '+branch;
- const sum=summary.map(x=>[x.name,num(x.qty),num(x.total)]);
- sum.push(['الإجمالي',sum.reduce((s,x)=>s+x[1],0),sum.reduce((s,x)=>s+x[2],0)]);
+ const sum=summary.map(x=>[x.name+(isWeight(x)?' (غرام)':''),num(x.qty),num(x.total)]);
+ sum.push(['الإجمالي',summary.some(isWeight)?summary.filter(x=>!isWeight(x)).reduce((s,x)=>s+num(x.qty),0)+' قطعة، '+summary.filter(isWeight).reduce((s,x)=>s+num(x.qty),0)+' غ':sum.reduce((s,x)=>s+x[1],0),sum.reduce((s,x)=>s+x[2],0)]);
  const orderRows=orders.map(o=>[o.id,o.branchName??o.branch,o.completedAt??o.deliveredAt??o.at,o.status,num(o.price??o.total)]);
- const details=orders.flatMap(o=>(o.lines??[]).map(l=>[o.id,l.name,num(l.qty),num(l.price),num(l.qty)*num(l.price),l.note??'']));
+ const details=orders.flatMap(o=>(o.lines??[]).map(l=>[o.id,l.name+(isWeight(l)?' (غرام)':''),num(l.qty),num(l.price),num(l.qty)*num(l.price),l.note??'']));
  const names=['الملخص حسب الصنف','الطلبات','تفاصيل الأصناف'];
  const types='application/vnd.openxmlformats-officedocument.';
  const entries=names.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+types+'spreadsheetml.worksheet+xml"/>').join('');
@@ -38,7 +39,7 @@ export function makeSalesXlsx({date='',branch='كل الفروع',summary=[],ord
  'xl/styles.xml':styles,
  'xl/worksheets/sheet1.xml':sheet('ملخّص الكميات والمبيعات حسب الصنف',meta,['الصنف','الكمية المباعة','إجمالي الأصناف قبل الخصم (ل.س)'],sum,[38,20,36],1),
  'xl/worksheets/sheet2.xml':sheet('الطلبات المحتسبة في التقرير',meta,['رقم الطلب','الفرع','تاريخ ووقت الطلب','الحالة','إجمالي الطلب (ل.س)'],orderRows,[17,34,29,20,24]),
- 'xl/worksheets/sheet3.xml':sheet('تفاصيل الأصناف المباعة',meta,['رقم الطلب','الصنف','الكمية','سعر الوحدة (ل.س)','الإجمالي (ل.س)','ملاحظات'],details,[17,30,12,22,22,40])
+ 'xl/worksheets/sheet3.xml':sheet('تفاصيل الأصناف المباعة',meta,['رقم الطلب','الصنف','الكمية','سعر الوحدة/الغرام (ل.س)','الإجمالي (ل.س)','ملاحظات'],details,[17,30,12,22,22,40])
  });
 }
 export function downloadSalesXlsx(input){const url=URL.createObjectURL(new Blob([makeSalesXlsx(input)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download='مبيعات-مأكولات-الشام-'+(String(input?.date??'').replace(/[^0-9-]/g,'')||'تقرير')+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);}

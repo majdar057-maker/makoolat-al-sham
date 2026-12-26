@@ -218,3 +218,22 @@ body[data-role=customer] .foot{font-size:.77rem}
 
 .sc-search-label{display:block;font-weight:800;font-size:.86rem;color:var(--sc-ink);padding:0 3px 5px}
 .sc[data-sham-view=home][data-sham-searching=true] .sham-dynamic-ribbon{display:none}
+.sc-nutrition{margin:7px 0 9px;min-width:0}
+.sc-nutrition-pills{display:flex;flex-wrap:wrap;gap:4px}
+.sc-nutrition-pills span{font-size:.72rem;font-weight:850;padding:3px 6px;border-radius:8px;color:#7a2c20;background:#ffe8d9;border:1px solid #efc8b3;white-space:nowrap}
+.sc-nutrition-pills span+span{color:#24603d;background:#e6f4e8;border-color:#c1dfc7}
+.sc-nutrition>small{display:block;color:var(--sc-muted,#74615d);font-size:.68rem;line-height:1.55;margin-top:3px}
+.sc-nutrition-details{font-size:.73rem;line-height:1.65;color:var(--sc-ink,#36201d);margin:4px 0;overflow-wrap:anywhere}
+.sc-nutrition-details summary{cursor:pointer;color:var(--sc-ink,#36201d);font-weight:750}
+.sc-nutrition-details ul{padding-inline-start:15px;margin:6px 0}
+.sc-nutrition-details a{color:inherit;text-decoration:underline}
+.sc-weight-options{display:grid;gap:6px;margin:0 0 8px;padding:8px 10px;background:var(--panel2,#f8ebdf);border-radius:13px;font-size:.81rem}
+.sc-weight-options>div{display:flex;gap:5px;flex-wrap:wrap}
+.sc-weight-options button{min-height:36px;padding:5px 9px;border-radius:10px;font-size:.78rem}
+.sc-weight-options button[aria-pressed=true]{background:#c92528;color:white;border:1px solid #9a1a21}
+.sc-weight-total{font-weight:850}
+html[data-sham-theme=dark] .sc-nutrition-pills span{background:#562820;color:#ffd2af;border-color:#864d3c}
+html[data-sham-theme=dark] .sc-nutrition-pills span+span{background:#1d4434;color:#cbeed1;border-color:#3a6950}
+.sc-cart-nutrition{padding:10px 12px;border:1px solid #d6c6b6;border-radius:14px;background:#fff0db;color:#682c24;font-size:.81rem;line-height:1.75}
+.sc-cart-nutrition small{font-size:.71rem}
+html[data-sham-theme=dark] .sc-cart-nutrition{background:#462a22;color:#ffd9c6;border-color:#785047}

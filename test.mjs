@@ -34,3 +34,18 @@ test('cashier-managed driver roster remains isolated and participates in assignm
  d.orders.push(o);a.equal(assignReady(o,d)?.id,'baghdad-new');a.equal(o.status,'assigned');
  d.driverAvailability={'baghdad-new':false};a.equal(staffDrivers(d,'baghdad')[0].available,false);
 });
+import {PRODUCTS} from './dist/data.js';
+import {nutritionEstimate,nutritionTotal} from './dist/nutrition.js';
+import {ensureWeightItem,WEIGHT_ID,weightQty} from './dist/weight.js';
+import {receiptAmounts,receiptMarkup} from './dist/receipt.js';
+test('all 53 reference dishes contain labelled nutrition estimates from ingredient calculations',()=>{
+ a.equal(PRODUCTS.filter(p=>nutritionEstimate(p.id)?.estimated).length,PRODUCTS.length);
+ for(const p of PRODUCTS){const n=nutritionEstimate(p.id);a.ok(n.grams>0&&n.kcal>=0&&n.protein>=0&&n.recipe.length>0);}
+ const n=nutritionEstimate(WEIGHT_ID,250);a.equal(n.kcal,603);a.equal(n.protein,65.1);a.equal(n.per100Protein,26);
+});
+test('weighted demo item and invoice preserve grams and per-100g price',()=>{
+ const d=ensureWeightItem(seed(),BRANCHES);a.equal(d.prices.baghdad[WEIGHT_ID],10000);a.equal(d.stock.baghdad[WEIGHT_ID],100000);
+ a.ok(weightQty(250));a.equal(weightQty(49),false);a.equal(weightQty(5001),false);
+ const l={id:WEIGHT_ID,weightBased:true,qty:250,price:100,pricePer100:10000,name:'شاورما فرط'};
+ const order={id:'test',lines:[l],price:25000};a.equal(receiptAmounts(order).subtotal,25000);a.match(receiptMarkup(order),/250 غ/);a.match(receiptMarkup(order),/100 غ/);a.equal(nutritionTotal([l]).protein,65.1);
+});
