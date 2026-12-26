@@ -40,7 +40,7 @@ export function makeChrome({role,base,pop}){
  function toolbar(branch){
   if(!current){current=document.createElement('div');current.id='ops-toolbar';document.querySelector('.mast .bar')?.append(current)}
   const mode=displayMode();current.innerHTML='<button data-act="ops-bell" type="button" class="ops-icon" aria-label="الإشعارات">'+opIcon('bell')+(unread?'<b>'+unread+'</b>':'')+'</button><button class="ops-icon" data-act="ops-theme" type="button" aria-label="تشغيل الوضع '+(mode==='dark'?'النهاري':'الليلي')+'">'+opIcon(mode==='dark'?'sun':'moon')+'</button>';
-  let support=document.querySelector('#branch-support');if(!support){support=document.createElement('div');support.id='branch-support';document.body.append(support)}
+  let support=document.querySelector('#branch-support');if(role==='sales'){support?.remove();return;}if(!support){support=document.createElement('div');support.id='branch-support';document.body.append(support)}
   support.innerHTML=branchPhone(branch)?'<a href="tel:'+branchPhone(branch)+'" class="support-fab" aria-label="اتصل بالفرع">'+opIcon('phone')+'</a>':'<button data-act="ops-support" class="support-fab" type="button" aria-label="دعم الفروع">'+opIcon('phone')+'</button>';
  }
  function card(o,branchName){

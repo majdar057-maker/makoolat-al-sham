@@ -1,11 +1,11 @@
 import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
-import {makeCustomer,addChime} from './customer-refresh.js?v=photos4';
+import {makeCustomer,addChime} from './customer-refresh.js?v=feedback5';
 import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting} from './staff-refresh.js';
 import * as net from './cloud.js';
 import { roomEnabled,startRoom,saveRoom,roomSuffix } from './presentation-room.js?v=room2';
 import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=room2';
 import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
-import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js';
+import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js?v=feedback5';
 import {makeOrderMap,mapMarkup,lookupMap} from './order-map.js';
 import {downloadSalesXlsx} from './xlsx.js';
 import {initCustomer} from './customer-features.js?v=dynamic3';
@@ -55,7 +55,7 @@ document.addEventListener('input',e=>{if(e.target.id==='show-order-note')orderNo
 function branchBy(id){return branches.find(b=>b.id===id)}
 const carts=Object.create(null);
 function useCart(id){if(branch)carts[branch]=cart;branch=id;cart=carts[id]??(carts[id]=[]);}
-function pick(id){if(!branchBy(id)?.active)return;useCart(id);setView('home');document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+function pick(id){if(!branchBy(id)?.active)return;useCart(id);setView('home');}
 function shopItems(){return db.products.filter(p=>(db.stock[branch]?.[p.group]??0)>=p.units)}
 function opts(){return '<option value="">اختار فرعاً</option>'+branches.map(b=>`<option value="${esc(b.id)}" ${b.id===branch?'selected':''} ${b.active?'':'disabled'}>${esc(b.name)}${b.active?'':net.showcaseMode?' (مغلق)':' (قريباً)'}</option>`).join('')}
 function selects(){return `<div class="branches"><select class="ctrl" data-change="branch" aria-label="كل الفروع">${opts()}</select><button data-act="gps">استخدم موقعي</button></div>`}
@@ -189,14 +189,14 @@ function orderCard(o){
  const map=lookupMap(true,o.pin,address),tel=phoneValue(o.contactPhone||o.contact_phone);
  return `<article class="box order"><div class="row between"><h3>طلب #${esc(o.id)}</h3><span class="tag">${status(o.status)}</span></div><small>${esc(branchBy(o.branch)?.name)} · ${esc(o.time==='الآن'?clockText(o.at):o.time)} · ${o.type==='pickup'?'استلام':'توصيل'}</small>${(guest||net.showcaseMode)&&o.order_note?`<p class="notice">ملاحظة الطلب: ${esc(o.order_note)}</p>`:''}<div>${o.lines.map(l=>`<p>${esc(l.name)} × ${l.qty} ${l.note?'· '+esc(l.note):''}</p>`).join('')}</div><b class="price">المطلوب قبضه: ${money(o.price)}</b>${o.destination?`<p>عنوان التوصيل: ${esc(o.destination)}</p>`:''}${role==='delivery'?`<small>أجرتك للطلب: ${o.driverPay?money(o.driverPay):'غير محددة'}</small>`:''}<div class="row">${next?`<button data-act="advance" data-id="${esc(o.id)}" data-next="${next}">${labels[next]}</button>`:''}
   ${role==='delivery'&&map?`<a class="btn sec" href="${esc(map.href)}" target="_blank" rel="noopener">${map.confirmed?'بدء التوجيه إلى الدبوس':'ابحث عن العنوان على Google Maps'}</a>`:''}
- ${role==='delivery'?(tel?`<a class="btn sec" href="tel:${esc(tel)}">اتصل بالزبون</a>`:'<small class="dim">لا يوجد رقم للاتصال بالزبون.</small>'):''}
+ ${['sales','delivery'].includes(role)?(tel&&!(guest||net.showcaseMode)?`<a class="btn sec" href="tel:${esc(tel)}" aria-label="اتصل بالزبون لهذا الطلب">اتصل بالزبون</a>`:(guest||net.showcaseMode)?`<button class="sec" type="button" data-act="demo-contact" data-id="${esc(o.id)}">اتصل بالزبون</button>`:'<small class="dim">لا يوجد رقم للاتصال بالزبون.</small>'):''}
  ${role==='sales'||role==='admin'?`<button class="sec" type="button" data-act="receipt" data-id="${esc(o.id)}">الفاتورة</button>`:''}</div>${staffOrderExtras(o,staffContext())}</article>`;
 }
 function invoiceOptions(o){return {branchName:branchBy(o.branch)?.name,role};}
 function invoiceOrder(o){return {...o,deliveryFee:o.deliveryFee??o.delivery_fee??o.pricing?.deliveryFee??0,discount:o.discount??Math.round((o.sub||0)*(o.pricing?.discountRate||0)),creditsUsed:o.creditsUsed??o.pricing?.used??0};}
 function printReceipt(o){invoicePrint(invoiceOrder(o),invoiceOptions(o));}
 function invoicesForMe(){return role==='customer'?db.orders.filter(o=>o.profile===profile):staffOrders(staffContext());}
-function showInvoice(id){const o=invoicesForMe().find(x=>x.id===id);if(!o)return;pop('<h2 id="modal-heading">عرض الفاتورة</h2>'+receiptMarkup(invoiceOrder(o),invoiceOptions(o))+'<button type="button" data-act="receipt-print" data-id="'+esc(o.id)+'">اطبع الفاتورة</button>');}
+function showInvoice(id){const o=invoicesForMe().find(x=>x.id===id);if(!o)return;pop('<h2 id="modal-heading">'+(role==='customer'?'فاتورة طلبك':'عرض الفاتورة')+'</h2>'+receiptMarkup(invoiceOrder(o),invoiceOptions(o))+(role==='customer'?'':'<button type="button" data-act="receipt-print" data-id="'+esc(o.id)+'">اطبع الفاتورة</button>'));}
 function addInline(id,el){
  const p=shopItems().find(x=>x.id===id);if(!p)return;
  const line=refreshed.inlineLine(el);if(!line)return;
@@ -248,7 +248,8 @@ document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEna
  case 'pin-confirm':{const p=orderMap.confirm();if(p)checkoutPin=p;break;}
  case 'pin-clear':checkoutPin=null;orderMap.clear();break;
  case 'receipt':showInvoice(id);break;
- case 'receipt-print':{const o=invoicesForMe().find(x=>x.id===id);if(o)printReceipt(o);break;}
+ case 'receipt-print':{const o=invoicesForMe().find(x=>x.id===id);if(role!=='customer'&&o)printReceipt(o);break;}
+ case 'demo-contact':{const o=invoicesForMe().find(x=>x.id===id);if(['sales','delivery'].includes(role)&&(guest||net.showcaseMode)&&o)pop('<h2 id="modal-heading">اتصال بالزبون</h2><p>طلب #'+esc(o.id)+'</p><p class="notice">هذا طلب تدريبي بلا رقم حقيقي. عند التشغيل الفعلي زر الاتصال يفتح هاتف الزبون المسجّل مع الطلب.</p>');break;}
  case 'basket':basket();break;case 'basket-branch':if(carts[id]?.length){useCart(id);render();basket()}break;
  case 'cloud-available':if(role==='delivery'&&staffAccount){try{await net.rpc('sham_driver_available',{p_available:!staffAccount.available});await refreshCloud();render()}catch(e){alert(e.message)}}break;
  case 'cloud-login':loginBox();break;case 'cloud-logout':await tracking?.stop(); await net.signOut();staffAccount=null;db.orders=[];profile=readProfile();chrome.clear();render();break;

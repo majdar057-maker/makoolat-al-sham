@@ -215,3 +215,6 @@ body[data-role=customer] .foot{font-size:.77rem}
 .sc-photo-caption{position:absolute;z-index:3;top:7px;inset-inline-start:7px;max-width:calc(100% - 14px);border:1px solid #fff3;background:#241418c2;color:white;padding:2px 6px;border-radius:7px;font:700 .62rem/1.45 system-ui,sans-serif;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none}
 .sc-photo-caption[hidden]{display:none!important}
 .sc-item-photo .sc-photo-caption{top:auto;bottom:6px;inset-inline-start:6px}
+
+.sc-search-label{display:block;font-weight:800;font-size:.86rem;color:var(--sc-ink);padding:0 3px 5px}
+.sc[data-sham-view=home][data-sham-searching=true] .sham-dynamic-ribbon{display:none}
