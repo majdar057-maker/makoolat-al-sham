@@ -1,19 +1,21 @@
 // Isolated, private, time-limited showroom. Never use for real orders.
 const validRoom=value=>/^[A-Za-z0-9_-]{43}$/.test(String(value||''));
 const sessionKey='sham-presentation-session-v1';
-let incoming=new URLSearchParams(location.hash.slice(1)).get('room')||'';
+// The temporary showroom invite can arrive in a query parameter (mobile apps may drop fragments).
+const initialUrl=new URL(location.href);
+let incoming=initialUrl.searchParams.get('demo')||new URLSearchParams(initialUrl.hash.slice(1)).get('room')||'';
 // Recover the room only within the same tab, not public/global local storage.
 if(!incoming){try{incoming=sessionStorage.getItem(sessionKey)||'';}catch{}}
 const token=validRoom(incoming)?incoming:'';
 export const roomEnabled=validRoom(token);
 export const roomSuffix=roomEnabled?':presentation:'+token.slice(0,16):'';
-if(roomEnabled){try{sessionStorage.setItem(sessionKey,token);if(!new URLSearchParams(location.hash.slice(1)).has('room')){const u=new URL(location.href);u.hash='room='+token;history.replaceState(null,'',u.href);}}catch{}}
+if(roomEnabled){try{sessionStorage.setItem(sessionKey,token);{const u=new URL(location.href);u.searchParams.delete('demo');u.hash='room='+token;history.replaceState(null,'',u.href);}}catch{}}
 const roomIdentity=roomEnabled?(Array.from(token).reduce((h,ch)=>Math.imul(h^ch.charCodeAt(0),16777619)>>>0,2166136261).toString(16).toUpperCase().padStart(8,'0').slice(-6)):'';
 let connected=false;
 export const roomConnected=()=>connected;
 function extractRoom(value){
  const clean=String(value||'').trim();if(validRoom(clean))return clean;
- try{const u=new URL(clean);if(u.origin!==location.origin)return '';const key=new URLSearchParams(u.hash.slice(1)).get('room');return validRoom(key)?key:'';}catch{return '';}
+ try{const u=new URL(clean);if(u.origin!==location.origin)return '';const key=u.searchParams.get('demo')||new URLSearchParams(u.hash.slice(1)).get('room');return validRoom(key)?key:'';}catch{return '';}
 }
 export function showRoomDialog(){
  let dialog=document.getElementById('sham-room-join');if(dialog){dialog.showModal();return;}
@@ -26,7 +28,7 @@ export function showRoomDialog(){
   const base=new URL(import.meta.url);
   const links=document.createElement('div');links.className='sham-room-links';
   for(const [path,label] of paths){
-   const u=new URL('./'+path+'/',base);u.searchParams.set('v','connect8');u.hash='room='+token;
+   const u=new URL('./'+path+'/',base);u.searchParams.set('v','connect9');u.searchParams.set('demo',token);u.hash='';
    const a=document.createElement('a');a.textContent='افتح '+label;a.href=u.href;links.append(a);
   }
   dialog.append(links);
@@ -38,7 +40,7 @@ export function showRoomDialog(){
  const message=document.createElement('p');message.setAttribute('role','status');
  const button=document.createElement('button');button.type='submit';button.textContent='اتصل بغرفة العرض';
  form.append(label,message,button);
- form.onsubmit=e=>{e.preventDefault();const next=extractRoom(input.value);if(!next){message.textContent='الرابط ناقص أو غير صحيح. انسخ الرابط الكامل.';return;}try{sessionStorage.setItem(sessionKey,next)}catch{}const u=new URL(location.href);u.hash='room='+next;u.searchParams.set('v','connect8');location.href=u.href;if(u.pathname===location.pathname&&u.search===location.search)location.reload();};
+ form.onsubmit=e=>{e.preventDefault();const next=extractRoom(input.value);if(!next){message.textContent='الرابط ناقص أو غير صحيح. انسخ الرابط الكامل.';return;}try{sessionStorage.setItem(sessionKey,next)}catch{}const u=new URL(location.href);u.hash='';u.searchParams.set('demo',next);u.searchParams.set('v','connect9');location.href=u.href;if(u.pathname===location.pathname&&u.search===location.search)location.reload();};
  const close=document.createElement('button');close.type='button';close.className='sec';close.textContent='إغلاق';close.onclick=()=>dialog.close();
  dialog.append(form,close);document.body.append(dialog);dialog.showModal();
 }
@@ -64,9 +66,14 @@ const overlay=(show,msg='')=>{
  el.hidden=!show;el.querySelector('p').textContent=msg;
 };
 async function exchange(payload=null){
- const res=await fetch(endpoint,{method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},body:JSON.stringify({p_token:token,p_expected:payload===null?null:rev,p_payload:payload})});
- if(!res.ok)throw Error('تعذّر الاتصال بغرفة العرض. تحقق من الإنترنت أو صلاحية الرابط.');
- return await res.json();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  let res;
+  try{res=await fetch(endpoint,{method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal,body:JSON.stringify({p_token:token,p_expected:payload===null?null:rev,p_payload:payload})});}
+  catch{throw Error(navigator.onLine===false?'الجهاز غير متصل بالإنترنت.':'لم يصل الاتصال إلى Supabase. جرّب شبكة أو VPN مختلفاً ثم أعد المحاولة.');}
+  if(!res.ok)throw Error('تعذّر الاتصال بقاعدة العرض (HTTP '+res.status+').');
+  return await res.json();
+ }finally{clearTimeout(timer);}
 }
 function accept(data){
  if(!data?.ok||!data.payload||!Number.isInteger(data.rev))throw Error('رابط غرفة العرض غير صالح أو انتهت صلاحيته.');
@@ -88,9 +95,11 @@ export function startRoom({onSnapshot,shouldPull}){
  apply=onSnapshot;canPull=shouldPull||(()=>true);
  overlay(true,'جارٍ الاتصال بغرفة العرض المشتركة…');status('جارٍ الاتصال…');
  // Retain room in navigation links so all four pages use the same test.
- document.querySelectorAll('a[href*="showcase-"],a.brand,a.suite-admin-brand').forEach(a=>{const url=new URL(a.href,location.href);if(url.origin===location.origin){url.hash='room='+token;a.href=url.href;}});
- void pull(true);setInterval(()=>void pull(),3000);
+ document.querySelectorAll('a[href*="showcase-"],a.brand,a.suite-admin-brand').forEach(a=>{const url=new URL(a.href,location.href);if(url.origin===location.origin){url.searchParams.set('demo',token);url.searchParams.set('v','connect9');url.hash='';a.href=url.href;}});
+ void pull(true);setInterval(()=>void pull(),2000);
  window.addEventListener('focus',()=>void pull(true));
+ window.addEventListener('online',()=>void pull(true));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pull(true)});
 }
 export function saveRoom(payload){
  if(!roomEnabled)return Promise.resolve(true);

@@ -2,8 +2,8 @@ import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
 import {makeCustomer,addChime} from './customer-refresh.js?v=nectar6';
 import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting,driverManagement} from './staff-refresh.js?v=permissions6';
 import * as net from './cloud.js';
-import { roomEnabled,startRoom,saveRoom,roomSuffix,roomConnected,showRoomDialog } from './presentation-room.js?v=connect8';
-import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=connect8';
+import { roomEnabled,startRoom,saveRoom,roomSuffix,roomConnected,showRoomDialog } from './presentation-room.js?v=connect9';
+import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=connect9';
 import {demoAllowed} from './demo-permissions.js';
 import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
 import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js?v=feedback5';
@@ -29,7 +29,7 @@ function read(){try{
  localStorage.setItem(store,JSON.stringify(old));return old;
  }catch{return seed(branches)}}
 function readProfile(){try{const p=localStorage.getItem(profiles);if(p&&safe(p))return p;const q='SHAM-'+crypto.randomUUID().slice(0,8).toUpperCase();localStorage.setItem(profiles,q);return q}catch{return 'SHAM-DEMO'}}
-function save(){if(net.cloudEnabled())return Promise.resolve(true);try{localStorage.setItem(store,JSON.stringify(db))}catch{}return guest&&roomEnabled?saveRoom({state:db,settings:guestConfig()}):Promise.resolve(true)}
+function save(){if(net.cloudEnabled())return Promise.resolve(true);if(guest&&roomEnabled)return saveRoom({state:db,settings:guestConfig()});try{localStorage.setItem(store,JSON.stringify(db))}catch{}return Promise.resolve(true)}
 let checkoutPin=null,checkoutPhone='',cloudRequest=null;
 const orderMap=makeOrderMap(base),chrome=makeChrome({role,base,pop});
 const guestNet={
@@ -283,7 +283,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='cloud-login-form'){e.pr
  if(e.target.id==='settings'){for(const k of ['first','referral','driverRate','free','perKm'])db.config[k]=Number(f.get(k));db.config.promo=f.get('promo');}
  if(e.target.id==='new-product'){const id=crypto.randomUUID().slice(0,12),p={id,group:id,price:Number(f.get('price')),units:1,name:f.get('name'),description:f.get('description'),category:f.get('category'),badge:'جديد'};db.products.push(p);for(const b of branches){(db.stock[b.id]??={})[id]=0;(db.prices[b.id]??={})[id]=p.price}}
  if(e.target.id==='stock'&&branch){for(const [k,v] of f){const [kind,id]=k.split(':');(kind==='price'?db.prices:db.stock)[branch][id]=Number(v)}}save();render()});
-window.addEventListener('storage',e=>{if(!net.cloudEnabled()&&(e.key===store||(guest&&e.key===GUEST_SETTINGS))){db=read();render()}});
+window.addEventListener('storage',e=>{if(!net.cloudEnabled()&&!(guest&&roomEnabled)&&(e.key===store||(guest&&e.key===GUEST_SETTINGS))){db=read();render()}});
 $('#brand-img').src=base+'media/brand.jpg';$('#open-cart').onclick=basket;if($('#cartbar-open'))$('#cartbar-open').onclick=basket;
 try{latest=localStorage.getItem(guest?'sham-guest-last-order'+roomSuffix:'sham-last-order')}catch{}
 if(role!=='customer')branch=staffBranch(staffContext());
