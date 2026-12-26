@@ -1,0 +1,60 @@
+/* Brand motion layer: red, charcoal, amber. No animated logo or data changes. */
+:root{--motion-red:#c92528;--motion-amber:#ff8a36;--motion-ease:cubic-bezier(.22,.85,.25,1)}
+body[data-role],html[data-motion-admin] body{min-height:100vh;isolation:isolate}
+body[data-role]::before,html[data-motion-admin] body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 92% 8%,#c9252815,transparent 55%),radial-gradient(ellipse at 7% 76%,#ff8a361c,transparent 52%);background-size:120% 120%;animation:sham-ambient 16s ease-in-out infinite alternate}
+@keyframes sham-ambient{from{background-position:0 0}to{background-position:100% 100%}}
+body[data-role] .mast{position:sticky;top:0;z-index:20;backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);box-shadow:0 8px 26px #1e0e0e12}
+body[data-role=customer]>.mast{background:#fffcf8de}
+html[data-sham-theme=dark] body[data-role]>.mast{background:#211b1de8}
+body[data-role] #app-nav{background:#fffbf3d9;border:1px solid #fff9;box-shadow:0 9px 36px #57241f29,inset 0 1px 0 #fff;backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);border-radius:24px}
+html[data-sham-theme=dark] body[data-role] #app-nav{background:#241c20d9;border-color:#80504f80;box-shadow:0 9px 36px #10090d66,inset 0 1px 0 #fce8e022}
+body[data-role] #app-nav button[aria-current=page]{background:linear-gradient(145deg,#c925281d,#ff8a3622);box-shadow:inset 0 1px 0 #fff6;color:#ae2025}
+html[data-sham-theme=dark] body[data-role] #app-nav button[aria-current=page]{color:#ffb5a4}
+body[data-role] #app-nav button[aria-current=page] svg{filter:drop-shadow(0 3px 4px #c9252840)}
+body[data-role] :is(.sc-item,.sc-branch-card,.staff-panel,.staff-driver-box,.staff-original .order,.sc-order-detail){border-radius:20px;box-shadow:0 8px 28px #451c1410;transition:box-shadow .3s var(--motion-ease),border-color .3s;background-clip:padding-box}
+body[data-role=customer] .sc-item{animation:none}
+body[data-role] :is(.sc-item,.sc-branch-card,.staff-original .order,.staff-panel){position:relative}
+body[data-role] :is(.sc-like,.sc-soft-icon,.sc-location,.sc-filter-pop){backdrop-filter:blur(15px) saturate(145%);-webkit-backdrop-filter:blur(15px) saturate(145%);box-shadow:0 5px 16px #2b0d0d10}
+body[data-role] :is(.sc-banner,.sc-track,.dash-hero){isolation:isolate}
+body[data-role] :is(.sc-banner,.sc-track,.dash-hero)::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(115deg,transparent 24%,#fff0 38%,#fff2 48%,#ff9b4f1f 53%,transparent 65%);transform:translateX(-105%);animation:sham-light 8s ease-in-out infinite}
+@keyframes sham-light{0%,55%{transform:translateX(-105%)}85%,100%{transform:translateX(105%)}}
+.sc-track-line li[aria-current=step]{animation:sham-radar 2.4s ease-in-out infinite}
+@keyframes sham-radar{0%,100%{box-shadow:0 0 0 3px #fbbec240}50%{box-shadow:0 0 0 8px #fbbec217,0 0 18px #ff8a3640}}
+.sc-track-line::after{transition:width .55s var(--motion-ease)}
+body[data-role] dialog[open]{animation:sham-sheet .34s var(--motion-ease) both;transform-origin:center 85%;border-radius:24px}
+@keyframes sham-sheet{from{opacity:0;transform:translateY(16px) scale(.96) rotateX(-5deg)}to{opacity:1;transform:none}}
+@media(hover:hover) and (pointer:fine){body[data-role] :is(.sc-item,.sc-branch-card,.staff-original .order,.staff-panel):hover{box-shadow:0 14px 36px #651d1b20;border-color:#c9252855}.sc-item-photo img,.sc-branch-cover img{transition:transform .65s var(--motion-ease)}.sc-item:hover .sc-item-photo img,.sc-branch-card:hover .sc-branch-cover>img{transform:scale(1.05)}}
+/* Admin showcase: three distinct tabs, same original forms and storage. */
+html[data-motion-admin]{background:#181113;color:#fff4ed}
+html[data-motion-admin] main{max-width:1180px;padding:clamp(15px,3vw,26px)}
+html[data-motion-admin] header{position:relative;overflow:hidden;padding:clamp(20px,4vw,36px);background:radial-gradient(ellipse at 5% 90%,#ff8a3633,transparent 50%),linear-gradient(130deg,#a51e26,#2d1719 75%);box-shadow:0 14px 40px #10090955}
+html[data-motion-admin] .motion-admin-brand{width:82px;height:auto;object-fit:contain;display:block;background:white;padding:6px;border-radius:10px;margin-bottom:14px}
+html[data-motion-admin] .panel{background:#2b1d21e3;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);border-color:#96564f80;box-shadow:0 14px 36px #11080829}
+html[data-motion-admin] .motion-admin-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:#302226c9;border:1px solid #99615860;border-radius:18px;padding:6px;margin:12px 0 16px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+html[data-motion-admin] .motion-admin-tabs button{margin:0;width:100%;padding:12px 5px;background:transparent;border:0;border-radius:13px;font-size:clamp(.78rem,2.4vw,.97rem);transition:background .3s,color .3s,transform .25s}
+html[data-motion-admin] .motion-admin-tabs button[aria-pressed=true]{background:linear-gradient(140deg,#c92528,#9c1920);box-shadow:0 5px 18px #b22b2349;color:white}
+html[data-motion-admin] .motion-admin-tabs button:active{transform:scale(.97)}
+html[data-motion-admin] #workspace>.grid{display:block}
+html[data-motion-admin] #workspace>.grid>form{max-width:none;padding:clamp(18px,3vw,30px)}
+html[data-motion-admin] :is(input,textarea,select){border-color:#94675f80;border-radius:12px;padding:12px;background:#1a1417}
+html[data-motion-admin] :is(input,textarea,select):focus{outline:2px solid #ff8a36;outline-offset:2px}
+html[data-motion-admin] body main>nav{padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(prefers-reduced-motion:reduce){body[data-role]::before,html[data-motion-admin] body::before,body[data-role] :is(.sc-banner,.sc-track,.dash-hero)::after,.sc-track-line li[aria-current=step],body[data-role] dialog[open]{animation:none!important}body[data-role] :is(.sc-item,.sc-branch-card,.staff-panel,.sc-track-line::after),html[data-motion-admin] .motion-admin-tabs button{transition:none!important}}
+@media print{body::before,html[data-motion-admin] .motion-admin-tabs{display:none!important}}
+/* Clip decorative highlights so they never scroll the document on RTL phones. */
+body[data-role] :is(.sc-banner,.sc-track,.dash-hero){position:relative;overflow:hidden}
+body[data-role] #app{min-width:0}
+/* The same moving mesh concept as XO, recolored for the Sham identity. */
+body[data-role]::before,html[data-motion-admin] body::before{display:none}
+.sham-mesh{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#f9eee8,#f4f0ed 72%)}
+.sham-mesh i{position:absolute;width:clamp(280px,56vw,500px);height:clamp(280px,56vw,500px);border-radius:50%;filter:blur(64px);opacity:.43;will-change:transform}
+.sham-mesh i:nth-child(1){top:-12%;right:-17%;background:radial-gradient(circle,#c92528,transparent 70%);animation:sham-drift-one 12s ease-in-out infinite alternate}
+.sham-mesh i:nth-child(2){bottom:3%;left:-20%;background:radial-gradient(circle,#ff8a36,transparent 72%);animation:sham-drift-two 15s ease-in-out infinite alternate}
+.sham-mesh i:nth-child(3){top:40%;right:19%;width:clamp(240px,45vw,430px);height:clamp(240px,45vw,430px);background:radial-gradient(circle,#9c2228,transparent 70%);opacity:.25;animation:sham-drift-one 18s ease-in-out infinite alternate-reverse}
+html[data-sham-theme=dark] .sham-mesh,html[data-motion-admin] .sham-mesh{background:radial-gradient(ellipse at 50% 0%,#2c1719,#100e10 72%)}
+html[data-sham-theme=dark] .sham-mesh i,html[data-motion-admin] .sham-mesh i{opacity:.52}
+html[data-sham-theme=dark] .sham-mesh i:nth-child(3),html[data-motion-admin] .sham-mesh i:nth-child(3){opacity:.25}
+@keyframes sham-drift-one{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-65px,75px,0) scale(1.24)}}
+@keyframes sham-drift-two{from{transform:translate3d(0,0,0) scale(1.1)}to{transform:translate3d(78px,-62px,0) scale(.92)}}
+@media(prefers-reduced-motion:reduce){.sham-mesh i{animation:none!important;will-change:auto}}
+@media print{.sham-mesh{display:none!important}}
