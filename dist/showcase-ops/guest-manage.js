@@ -1,7 +1,7 @@
 import {DEMO_PERMISSIONS,demoAllowed} from '../demo-permissions.js';
-import {roomEnabled,startRoom,saveRoom} from '../presentation-room.js?v=room2';
+import {roomEnabled,startRoom,saveRoom} from '../presentation-room.js?v=connect8';
 import {BRANCHES,seed} from '../data.js';
-import {GUEST_STORE,GUEST_SETTINGS,guestConfig} from '../guest-showroom.js?v=permissions6';
+import {GUEST_STORE,GUEST_SETTINGS,guestConfig} from '../guest-showroom.js?v=connect8';
 const $=id=>document.getElementById(id);
 const branch=$('branch'), display=$('display'), finance=$('finance'), promo=$('promo');
 const field=(f,n)=>f.elements.namedItem(n);
@@ -46,4 +46,4 @@ form(promo,(f,b)=>{const c=guestConfig(),audience=f.get('audience'),title=String
 form(permissions,(f,b)=>{const c=guestConfig();const rights={};for(const [role,keys] of Object.entries(DEMO_PERMISSIONS)){rights[role]={};for(const key of Object.keys(keys))rights[role][key]=f.has(role+':'+key);}c.permissions[b]=rights;localStorage.setItem(GUEST_SETTINGS,JSON.stringify(c));status('تم حفظ صلاحيات الفرع.');});
 render();
 
-if(roomEnabled)startRoom({onSnapshot:p=>{localStorage.setItem(GUEST_STORE,JSON.stringify(p.state));localStorage.setItem(GUEST_SETTINGS,JSON.stringify(p.settings));render();},shouldPull:()=>!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)});
+startRoom({onSnapshot:p=>{localStorage.setItem(GUEST_STORE,JSON.stringify(p.state));localStorage.setItem(GUEST_SETTINGS,JSON.stringify(p.settings));render();},shouldPull:()=>!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)});

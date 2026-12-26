@@ -2,8 +2,8 @@ import {BRANCHES,PRODUCTS,seed,nearest,distance,breakdown} from './data.js';
 import {makeCustomer,addChime} from './customer-refresh.js?v=nectar6';
 import {adminView,staffBranch,staffOrders,staffClick,staffChange,staffSubmit,enhanceStaff,staffOrderExtras,assignReady,assignWaiting,driverManagement} from './staff-refresh.js?v=permissions6';
 import * as net from './cloud.js';
-import { roomEnabled,startRoom,saveRoom,roomSuffix } from './presentation-room.js?v=room2';
-import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=permissions6';
+import { roomEnabled,startRoom,saveRoom,roomSuffix,roomConnected,showRoomDialog } from './presentation-room.js?v=connect8';
+import { guest, guestConfig, guestMargins, GUEST_STORE, GUEST_SETTINGS, GUEST_TRACK } from './guest-showroom.js?v=connect8';
 import {demoAllowed} from './demo-permissions.js';
 import {receiptMarkup,printReceipt as invoicePrint} from './receipt.js';
 import {displayMode,setMode,makeChrome,supportList,phoneValue} from './ops-tools.js?v=feedback5';
@@ -17,7 +17,7 @@ const store=guest?GUEST_STORE:'sham-counter-preview-3', profiles=guest?'sham-gue
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('en').format(n)+' ل.س', safe=x=>/^[\w-]{1,60}$/.test(x);
 const stages={new:'وصل الطلب',accepted:'قيد التحضير',ready:'جاهز للتسليم',assigned:'عند السائق',done:'تم التسليم',canceled:'تم إلغاء الطلب'};
-let branches=BRANCHES,db=read(),branch='',cart=[],suggest=null,loc=null,testLoc=false,gpsMsg='',note='',nickname='زبون تجريبي',checkoutType='pickup',schedule='',area='',refCode=(params.get('ref')||'').slice(0,20),latest=null,chatOut='',profile=readProfile();
+let branches=BRANCHES,db=read(),branch='',cart=[],suggest=null,loc=null,testLoc=false,gpsMsg='',note='',nickname='زبون تجريبي',checkoutType=guest?'delivery':'pickup',schedule='',area='',refCode=(params.get('ref')||'').slice(0,20),latest=null,chatOut='',profile=readProfile();
 function read(){try{
  const current=JSON.parse(localStorage.getItem(store));if(current)return current;
  if(guest)return seed(branches);
@@ -99,12 +99,14 @@ function basket(){
  <label class="field">وقت اليوم (فارغ = الآن)<input id="schedule" class="ctrl" type="time" value="${esc(schedule)}"></label>
  ${guest||net.showcaseMode?`<label class="field">ملاحظة على الطلب (اختياري)<textarea class="ctrl" id="show-order-note" maxlength="240" rows="2" placeholder="مثلاً: بدون مخلّل">${esc(orderNote)}</textarea></label>${checkoutType==='delivery'&&branchBy(branch)?.eta_minutes?`<p class="dim">الوقت المتوقع من بدء التحضير: ${esc(branchBy(branch).eta_minutes)} دقيقة</p>`:''}`:''}
  ${net.cloudEnabled()?'':`<label class="field">رمز الإحالة (اختياري)<input id="ref" class="ctrl" maxlength="20" value="${esc(refCode)}" dir="ltr"></label>`}
+ ${guest&&!net.cloudEnabled()&&!roomEnabled?`<p class="notice">هذا الطلب محلي لهذا الجهاز فقط. <button type="button" class="sec" data-act="link-room">ربط أجهزة العرض</button></p>`:''}
  <b>الوجبات: ${money(t.sub)} · التوصيل: ${money(t.del)} · الخصم: ${money(t.cut+t.used)}</b>
  <span class="price">كاش عند الاستلام: ${money(t.total)}</span><button data-act="place">تأكيد طلب ${net.cloudEnabled()&&!net.showcaseMode?'':'تجريبي'}</button></div>`:''}`);
  orderMap.bind(modal.querySelector('.checkout-map'),checkoutPin);
 }
 async function orderStart(){
  if(!cart.length)return;
+ if(guest&&!net.cloudEnabled()){if(!roomEnabled&&!confirm('هذا الجهاز غير مربوط بغرفة العرض. الطلب لن يصل إلى الكاشير أو التوصيل على جهاز آخر. متابعة كتجربة محلية فقط؟')){showRoomDialog();return;}if(roomEnabled&&!roomConnected()){alert('انتظر حتى يظهر متصل بغرفة العرض ثم أعد التأكيد.');return;}}
  if(guest&&!branchBy(branch)?.active){alert('الفرع مغلق حالياً.');return;}
  const time=$('#schedule').value;
  const address=checkoutType==='delivery'?(guest||net.showcaseMode?showcaseAddress:($('#sham-dest')?.value||'').trim()):null;
@@ -177,15 +179,18 @@ function salesDashboard(selection){
  }
  if(!staffCan('orders'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  const queue=selection.filter(x=>!['done','canceled','cancelled'].includes(x.status));
- return `<section class="section">${hero('طلبات الزبائن','شوف الوجبات والكميات والملاحظات قبل ما تبدأ التحضير.')}${branchForm()}${kpis(selection)}<div class="panels gap">${queue.slice().reverse().map(orderCard).join('')||'<p class="notice">ما في طلبات قيد العمل. جرّب طلباً من واجهة الزبائن.</p>'}</div></section>`;
+ const other=guest&&roomEnabled?branches.filter(b=>b.active&&b.id!==branch&&staffCan('orders',b.id)).map(b=>({b,count:db.orders.filter(o=>o.branch===b.id&&!['done','canceled','cancelled'].includes(o.status)).length})).filter(x=>x.count):[];
+ const branchHint=other.length?`<div class="room-branch-hint"><b>في طلبات بفرع مختلف ضمن العرض</b><div>${other.map(x=>`<button class="sec" type="button" data-act="demo-switch-branch" data-id="${esc(x.b.id)}">${esc(x.b.name)} · ${x.count}</button>`).join('')}</div></div>`:'';
+
+ return `<section class="section">${hero('طلبات الزبائن','شوف الوجبات والكميات والملاحظات قبل ما تبدأ التحضير.')}${branchForm()}${branchHint}${kpis(selection)}<div class="panels gap">${queue.slice().reverse().map(orderCard).join('')||'<p class="notice">ما في طلبات قيد العمل. جرّب طلباً من واجهة الزبائن.</p>'}</div></section>`;
 }
 function driverDashboard(selection){
  const mine=selection.filter(x=>x.type==='delivery'&&['assigned','done'].includes(x.status)),done=mine.filter(x=>x.status==='done'&&dateKey(x.deliveredAt||x.at)===currentDay()),pending=mine.filter(x=>x.status==='assigned');
  const pay=done.reduce((a,x)=>a+(x.driverPay||0),0),cash=done.reduce((a,x)=>a+x.price,0);
  if(!staffCan(driverView==='account'?'earnings':'orders'))return `<section class="section">${branchForm()}${permissionNotice}</section>`;
  if(driverView==='account')return `<section class="section"><header class="dash-hero"><h1>حسابي</h1><p>أجرة السائق ومبالغ الطلبات منفصلين.</p></header><div class="kpis"><div class="box">أجرتي المسجلة اليوم<strong>${money(pay)}</strong></div><div class="box">كاش الطلبات المقبوض<strong>${money(cash)}</strong></div></div><p class="notice">تجريبي فقط. ما في صرف راتب أو دفع من الموقع.</p></section>`;
- if(driverView==='orders')return `<section class="section"><header class="dash-hero"><h1>طلبات التوصيل</h1><p>العنوان والمبلغ والأصناف على نفس البطاقة.</p></header>${branchForm()}<div class="panels gap">${pending.map(orderCard).join('')||'<p class="notice">ما في طلب جديد مسند للسائق.</p>'}</div></section>`;
- return `<section class="section"><header class="dash-hero"><h1>الرئيسية · التوصيل</h1><p>طلبات اليوم حسب الفرع.</p></header>${branchForm()}<div class="kpis"><div class="box">طلبات جديدة<strong>${pending.length}</strong></div><div class="box">تم توصيله اليوم<strong>${done.length}</strong></div>${staffCan('earnings')?`<div class="box">أجرة اليوم<strong>${money(pay)}</strong></div>`:''}</div><h2 class="gap">ملخّص الفروع</h2><div class="report-grid"><div class="report-row report-head"><span>الفرع</span><span>المسلّم اليوم</span><span>أجرة السائق</span></div>${[...new Set(done.map(x=>x.branch))].map(id=>{const x=done.filter(q=>q.branch===id);return `<div class="report-row"><strong>${esc(branchBy(id)?.name)}</strong><b>${x.length}</b><span>${money(x.reduce((n,o)=>n+(o.driverPay||0),0))}</span></div>`}).join('')||'<p class="notice">لا توصيلات مسلّمة اليوم.</p>'}</div><div class="panels gap">${pending.map(orderCard).join('')}</div></section>`;
+ if(driverView==='orders')return `<section class="section"><header class="dash-hero"><h1>طلبات التوصيل</h1><p>العنوان والمبلغ والأصناف على نفس البطاقة.</p></header>${branchForm()}<div class="panels gap">${pending.map(orderCard).join('')||'<p class="notice">ما في طلب مسند لهالسائق. الطلب بيظهر بعد ما الكاشير يجهّزه ويسنده لسائق من نفس الفرع.</p>'}</div></section>`;
+ return `<section class="section"><header class="dash-hero"><h1>الرئيسية · التوصيل</h1><p>طلبات اليوم حسب الفرع والسائق المختار. الطلب يظهر بعد التجهيز والإسناد من الكاشير.</p></header>${branchForm()}<div class="kpis"><div class="box">طلبات جديدة<strong>${pending.length}</strong></div><div class="box">تم توصيله اليوم<strong>${done.length}</strong></div>${staffCan('earnings')?`<div class="box">أجرة اليوم<strong>${money(pay)}</strong></div>`:''}</div><h2 class="gap">ملخّص الفروع</h2><div class="report-grid"><div class="report-row report-head"><span>الفرع</span><span>المسلّم اليوم</span><span>أجرة السائق</span></div>${[...new Set(done.map(x=>x.branch))].map(id=>{const x=done.filter(q=>q.branch===id);return `<div class="report-row"><strong>${esc(branchBy(id)?.name)}</strong><b>${x.length}</b><span>${money(x.reduce((n,o)=>n+(o.driverPay||0),0))}</span></div>`}).join('')||'<p class="notice">لا توصيلات مسلّمة اليوم.</p>'}</div><div class="panels gap">${pending.map(orderCard).join('')}</div></section>`;
 }
 
 function branchForm(){return `<label class="field">الفرع<select class="ctrl" data-change="branch">${opts()}</select></label>`}
@@ -247,6 +252,8 @@ function render(){
  if(cf||tracking||cashierFinance){const relevant=invoicesForMe();cf?.update(relevant,branch);tracking?.update(relevant);cashierFinance?.update(relevant,branch);}$('#cart-count').textContent=String(cart.reduce((n,x)=>n+x.qty,0));$('#open-cart').hidden=role!=='customer';if($('#cartbar')){$('#cartbar').hidden=!cart.length||view==='cart';$('#cart-label').textContent=cart.length?'بالسلة '+cart.length+' · '+money(totals().sub):'';}$('#storage-note').textContent=guest?(roomEnabled?'غرفة عرض مشتركة بين الأجهزة • بيانات تدريبية فقط.':'عرض بلا حساب • البيانات التدريبية مشتركة بين تبويبات نفس المتصفح فقط.'):net.showcaseMode?'عرض تدريبي مشترك بين الأجهزة • لا طلبات حقيقية':net.cloudEnabled()?'فرع البيانات: مشروع Supabase مستقل عن XO.':'معاينة مشتركة بين تبويبات نفس المتصفح فقط. لا تُرسل طلبات حقيقية.'}
 document.addEventListener('click',async e=>{if(role!=='customer'&&(!net.cloudEnabled()||staffAccount)&&staffClick(e,staffContext()))return;const el=e.target.closest('[data-act]');if(!el)return;const id=el.dataset.id;switch(el.dataset.act){
  case 'nav':if(role==='customer')setView(id);else{if(role==='delivery')driverView=id;else if(role==='sales')salesView=id;render();window.scrollTo({top:0,behavior:'instant'})}break;
+ case 'link-room':showRoomDialog();break;
+ case 'demo-switch-branch':if(guest&&role==='sales'&&branchBy(id)?.active&&staffCan('orders',id)){branch=id;render();window.scrollTo(0,0);}break;
  case 'scroll-menu':document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});break;
  case 'go-menu':if(!branch)setView('branches');else document.querySelector('#menu')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});break;
  case 'ops-theme':setMode(displayMode()==='dark'?'light':'dark');chrome.toolbar(branch);document.querySelector('[data-act=ops-theme]')?.focus();break;
@@ -282,7 +289,7 @@ try{latest=localStorage.getItem(guest?'sham-guest-last-order'+roomSuffix:'sham-l
 if(role!=='customer')branch=staffBranch(staffContext());
 if(net.cloudEnabled()){db={...seed(branches),orders:[]};if(net.usernameMode){branches=[];branch='';Object.assign(db,{products:[],prices:{},stock:{},drivers:[]});}if(net.who())profile=net.who();}
 render();
-if(guest&&roomEnabled)startRoom({
+if(guest&&!net.cloudEnabled())startRoom({
  onSnapshot:payload=>{try{localStorage.setItem(store,JSON.stringify(payload.state));localStorage.setItem(GUEST_SETTINGS,JSON.stringify(payload.settings));}catch{}db=payload.state;render();},
  shouldPull:()=>!modal.open&&!(role==='customer'&&['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))
 });

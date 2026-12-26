@@ -132,3 +132,25 @@ html[data-sham-theme=dark] html[data-motion-admin] .suite-admin-scope .eyebrow,h
 body[data-role=admin] .staff-admin-nav{background:var(--suite-surface);border:1px solid var(--suite-line);border-radius:23px;padding:8px;box-shadow:0 3px 0 var(--suite-depth)}
 body[data-role=admin] .staff-admin-nav button{background:var(--suite-field);border-color:var(--suite-line);border-radius:15px;color:var(--suite-ink);font-weight:850}
 body[data-role=admin] .staff-admin-nav button[aria-current=page]{background:#c92528;border-color:#a51b24;color:white;box-shadow:0 3px 0 #8e171e}
+/* Explicit cross-device connection indicator: no silent local-only presentation. */
+#sham-room-status{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;min-height:37px;padding:4px 11px;background:#ffe5cb;color:#7a2c20;position:sticky;top:0;z-index:23}
+#sham-room-status[data-ok=true]{background:#e2f1e4;color:#225437}
+#sham-room-status[data-local=true]{background:#fff0df;color:#8f321d}
+#sham-room-status .room-link-btn{font:800 .69rem/1.3 Cairo,system-ui,sans-serif;min-height:26px;margin:0;padding:4px 9px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;box-shadow:none}
+#sham-room-status+.mast,#sham-room-status+.suite-admin-mast{top:37px}
+#sham-room-status .room-state-text{font-weight:850;font-size:.73rem}
+#sham-room-join{max-width:min(440px,calc(100vw - 28px));width:100%;padding:22px;border-radius:24px;border:1px solid #e6d6cc;background:#fffaf6;color:#281817;box-shadow:0 12px 50px #31101355}
+#sham-room-join h2{color:#8f1b1b;font-size:1.55rem;margin:0 0 10px}
+#sham-room-join p{font-size:.87rem;line-height:1.7;color:#5a3d37}
+#sham-room-join label{display:block;font-weight:800;font-size:.83rem;margin:10px 0}
+#sham-room-join input{display:block;width:100%;min-height:46px;background:#faf0eb;border:1px solid #d6b7a9;color:#281817;padding:9px 12px;border-radius:12px;margin:5px 0}
+#sham-room-join button{background:#c92528;border:1px solid #9a1a21;color:white;min-height:40px;padding:8px 14px;border-radius:12px;display:inline-block;margin:5px}
+#sham-room-join button.sec{background:#f9eae2;color:#66291f;border-color:#debfb4}
+#sham-room-join::backdrop{background:#190d0cb0;backdrop-filter:blur(8px)}
+.sham-room-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.sham-room-links a{border:1px solid #e0bcae;background:#f9e8dd;color:#9a231e;border-radius:12px;padding:10px;text-align:center;text-decoration:none;font-weight:800;font-size:.86rem}
+#sham-room-block .room-rejoin{margin:8px;border:1px solid #ffb59d;background:transparent;color:#fff4ed}
+.room-branch-hint{background:#fff0df;border:1px solid #e1b4a1;color:#762d1e;padding:12px;border-radius:16px;margin:10px 0}
+.room-branch-hint>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.room-branch-hint button{margin:0;white-space:normal;font-size:.77rem}
+@media print{#sham-room-status,#sham-room-join,.room-branch-hint{display:none!important}}
